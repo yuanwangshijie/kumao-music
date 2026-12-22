@@ -5,6 +5,7 @@ import { showToast } from './toast'
 import { fixImg } from './utils'
 import { CONFIG, mediaProxyUrl } from './config'
 import { buildShuffleOrder, nextCycleOrder } from './services/playOrder.js'
+import { evaluatePlaybackHealth } from './services/playbackWatchdog.js'
 
 const audio = new Audio()
 audio.preload = 'auto'
@@ -33,6 +34,14 @@ let shuffleOrder = []
 let shufflePos = -1
 let shuffleHistory = []
 const SHUFFLE_HISTORY_LIMIT = 50
+const STALL_CHECK_INTERVAL = 2500
+const STALL_THRESHOLD = 6000
+const MAX_RECOVER_ATTEMPTS = 2
+let watchdogTimer = null
+let lastProgressAt = Date.now()
+let lastProgressTime = -1
+let recoverAttempts = 0
+let recovering = false
 
 const STATE_KEY = 'kg_player'
 const TIME_KEY = 'kg_player_time'
@@ -134,17 +143,138 @@ function syncLyric() {
   player.lyricIndex = index
 }
 
+function resetRecovery() {
+  recoverAttempts = 0
+  recovering = false
+}
+
+function markProgress() {
+  lastProgressAt = Date.now()
+  lastProgressTime = audio.currentTime || 0
+}
+
+function stopWatchdog() {
+  if (watchdogTimer) {
+    clearInterval(watchdogTimer)
+    watchdogTimer = null
+  }
+}
+
+function startWatchdog() {
+  markProgress()
+  if (watchdogTimer) return
+  watchdogTimer = setInterval(checkPlaybackHealth, STALL_CHECK_INTERVAL)
+}
+
+function checkPlaybackHealth() {
+  if (!player.current) {
+    stopWatchdog()
+    return
+  }
+  if (player.loading) {
+    lastProgressAt = Date.now()
+    return
+  }
+  const now = Date.now()
+  const currentTime = audio.currentTime || 0
+  if (currentTime !== lastProgressTime) {
+    lastProgressTime = currentTime
+    lastProgressAt = now
+  }
+  const state = evaluatePlaybackHealth({
+    playing: player.playing,
+    loading: player.loading,
+    paused: audio.paused,
+    ended: audio.ended,
+    offline: typeof navigator !== 'undefined' && navigator.onLine === false,
+    currentTime,
+    lastProgressAt,
+    now,
+    threshold: STALL_THRESHOLD,
+  })
+  if (state === 'ok' || state === 'wait') return
+  if (state === 'resume') {
+    lastProgressAt = now
+    audio.play().catch(() => {})
+    return
+  }
+  handlePlaybackStall()
+}
+
+function recoverPlayback() {
+  if (recovering || !player.current) return
+  recovering = true
+  const target = Number.isFinite(audio.currentTime) ? audio.currentTime : player.currentTime || 0
+  resumeTime = target
+  load(player.index, true).finally(() => {
+    recovering = false
+  })
+}
+
+function handlePlaybackStall() {
+  if (recovering) return
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    lastProgressAt = Date.now()
+    return
+  }
+  if (recoverAttempts >= MAX_RECOVER_ATTEMPTS) {
+    stopWatchdog()
+    player.playing = false
+    audio.pause()
+    showToast('播放卡住，请点击播放重试')
+    return
+  }
+  recoverAttempts += 1
+  showToast('播放卡住，正在重新连接…')
+  recoverPlayback()
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !player.playing) return
+    setTimeout(() => {
+      if (player.playing && audio.paused && !player.loading) {
+        audio.play().catch(() => recoverPlayback())
+      }
+      checkPlaybackHealth()
+    }, 800)
+  })
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => {
+    if (!player.playing) return
+    lastProgressAt = Date.now() - STALL_THRESHOLD + 1500
+    setTimeout(checkPlaybackHealth, 1500)
+  })
+}
+
 audio.addEventListener('play', () => {
   player.playing = true
+  startWatchdog()
   audio.playbackRate = player.rate
   if (!player.lyric.length && player.current) loadLyric(player.current, seq)
   if (isMediaSessionSupported()) navigator.mediaSession.playbackState = 'playing'
 })
+audio.addEventListener('playing', () => {
+  markProgress()
+  startWatchdog()
+})
+audio.addEventListener('seeked', () => {
+  markProgress()
+  updatePositionState()
+})
+audio.addEventListener('error', () => {
+  if (!player.current || !player.playing || player.loading) return
+  handlePlaybackStall()
+})
 audio.addEventListener('pause', () => {
   player.playing = false
+  stopWatchdog()
   if (isMediaSessionSupported()) navigator.mediaSession.playbackState = 'paused'
 })
 audio.addEventListener('timeupdate', () => {
+  markProgress()
   player.currentTime = audio.currentTime || 0
   syncLyric()
   if (Date.now() - lastSave > 2000) {
@@ -160,8 +290,8 @@ audio.addEventListener('loadedmetadata', () => {
   player.duration = audio.duration || 0
   updatePositionState()
 })
-audio.addEventListener('seeked', updatePositionState)
 audio.addEventListener('ended', () => {
+  stopWatchdog()
   if (player.mode === 'single') {
     audio.currentTime = 0
     audio.play().catch(() => {})
@@ -334,6 +464,8 @@ async function load(index, autoplay = true) {
     const playUrl = !offline && url.startsWith('http://') ? mediaProxyUrl(url) : url
     audio.src = playUrl
     audio.playbackRate = player.rate
+    lastProgressAt = Date.now()
+    lastProgressTime = 0
     autoSkipCount = 0
     updateMediaSession(song)
     if (!offline && url && settings.autoCache && !navigator.connection?.saveData) {
@@ -382,6 +514,7 @@ async function load(index, autoplay = true) {
 
 export async function playList(songs, index = 0) {
   if (!songs?.length) return
+  resetRecovery()
   const list = songs.map((s) => ({ ...s }))
   const target = Math.min(Math.max(index, 0), list.length - 1)
   if (!auth.token) {
@@ -408,6 +541,7 @@ export function playSong(song) {
 
 export function toggle() {
   if (!player.current) return
+  resetRecovery()
   if (!audio.src) {
     load(player.index, true)
     return
@@ -537,18 +671,21 @@ function prevShuffle() {
 
 export function next() {
   if (!player.queue.length) return
+  resetRecovery()
   if (player.mode === 'shuffle') nextShuffle()
   else load((player.index + 1) % player.queue.length)
 }
 
 export function prev() {
   if (!player.queue.length) return
+  resetRecovery()
   if (player.mode === 'shuffle') prevShuffle()
   else load((player.index - 1 + player.queue.length) % player.queue.length)
 }
 
 export function playAt(index) {
   if (index < 0 || index >= player.queue.length) return
+  resetRecovery()
   if (player.mode === 'shuffle') {
     syncShuffleOrder()
     const currentHash = player.current?.hash
@@ -563,6 +700,8 @@ export function playAt(index) {
 
 function stopPlayback() {
   seq += 1
+  stopWatchdog()
+  resetRecovery()
   shuffleOrder = []
   shufflePos = -1
   shuffleHistory = []
@@ -664,6 +803,8 @@ setInterval(checkSleep, 1000)
 checkSleep()
 
 export function seek(seconds) {
+  resetRecovery()
+  lastProgressAt = Date.now()
   if (!Number.isFinite(seconds)) return
   const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : player.duration || 0
   const target = duration ? Math.min(Math.max(seconds, 0), duration) : Math.max(seconds, 0)

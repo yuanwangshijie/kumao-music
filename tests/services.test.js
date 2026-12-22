@@ -65,3 +65,26 @@ test('nextCycleOrder 新一轮首曲不与上一轮末曲相同', () => {
     assert.deepEqual([...order].sort(), ['a', 'b', 'c'])
   }
 })
+
+import { evaluatePlaybackHealth } from '../src/services/playbackWatchdog.js'
+
+test('evaluatePlaybackHealth 卡顿判定与恢复策略', () => {
+  const base = {
+    playing: true,
+    loading: false,
+    paused: false,
+    ended: false,
+    offline: false,
+    currentTime: 10,
+    lastProgressAt: 1000,
+    now: 8000,
+    threshold: 6000,
+  }
+  assert.equal(evaluatePlaybackHealth(base), 'recover')
+  assert.equal(evaluatePlaybackHealth({ ...base, now: 6000 }), 'ok')
+  assert.equal(evaluatePlaybackHealth({ ...base, paused: true, now: 5000 }), 'resume')
+  assert.equal(evaluatePlaybackHealth({ ...base, offline: true }), 'wait')
+  assert.equal(evaluatePlaybackHealth({ ...base, loading: true }), 'wait')
+  assert.equal(evaluatePlaybackHealth({ ...base, playing: false }), 'ok')
+  assert.equal(evaluatePlaybackHealth({ ...base, ended: true }), 'ok')
+})

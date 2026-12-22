@@ -167,6 +167,7 @@ const https = require('node:https')
 const MEDIA_PORT = Number(process.env.MEDIA_PORT || 3001)
 const MEDIA_HOST = process.env.MEDIA_HOST || '127.0.0.1'
 const UPSTREAM_TIMEOUT = 15000
+const MEDIA_IDLE_TIMEOUT = Number(process.env.MEDIA_IDLE_TIMEOUT || 12000)
 const MAX_ACTIVE_MEDIA = Number(process.env.MEDIA_MAX_ACTIVE || 16)
 const MAX_MEDIA_BYTES = Number(process.env.MEDIA_MAX_BYTES || 200 * 1024 * 1024)
 let activeMedia = 0
@@ -184,7 +185,7 @@ function isAllowedHost(url) {
   )
 }
 
-function requestMedia(url, headers, depth = 0) {
+function requestMedia(url, headers, depth = 0, onRequest = () => {}) {
   return new Promise((resolve, reject) => {
     const client = url.protocol === 'https:' ? https : http
     const req = client.get(url, { headers, timeout: UPSTREAM_TIMEOUT }, (res) => {
@@ -202,11 +203,12 @@ function requestMedia(url, headers, depth = 0) {
           reject(new Error('redirect host not allowed'))
           return
         }
-        resolve(requestMedia(next, headers, depth + 1))
+        resolve(requestMedia(next, headers, depth + 1, onRequest))
         return
       }
       resolve({ res, req })
     })
+    onRequest(req)
     req.on('timeout', () => req.destroy(new Error('upstream timeout')))
     req.on('error', reject)
   })
@@ -286,8 +288,23 @@ http
       )
     }
 
-    requestMedia(parsed, headers)
+    let clientClosed = false
+    let activeUpstreamReq = null
+    res.on('close', () => {
+      clientClosed = true
+      if (activeUpstreamReq) activeUpstreamReq.destroy()
+    })
+
+    requestMedia(parsed, headers, 0, (upstreamRequest) => {
+      activeUpstreamReq = upstreamRequest
+      if (clientClosed) upstreamRequest.destroy()
+    })
       .then(({ res: upstreamRes, req: upstreamReq }) => {
+        if (clientClosed) {
+          upstreamRes.resume()
+          upstreamReq.destroy()
+          return
+        }
         const contentLength = Number(upstreamRes.headers['content-length'] || 0)
         if (contentLength > MAX_MEDIA_BYTES) {
           upstreamRes.resume()
@@ -315,23 +332,61 @@ http
           return
         }
         let received = 0
+        let settled = false
+        let idleTimer = null
+        const clearIdle = () => {
+          if (idleTimer) {
+            clearTimeout(idleTimer)
+            idleTimer = null
+          }
+        }
+        const armIdle = () => {
+          clearIdle()
+          idleTimer = setTimeout(() => {
+            if (settled) return
+            settled = true
+            console.log(
+              `[media] ${req.method} ${parsed.hostname} idle timeout ${received}B ${Date.now() - startedAt}ms`
+            )
+            upstreamRes.destroy()
+            upstreamReq.destroy()
+            fail(504, 'upstream stalled')
+          }, MEDIA_IDLE_TIMEOUT)
+        }
+        armIdle()
         upstreamRes.on('data', (chunk) => {
+          armIdle()
           received += chunk.length
           if (received > MAX_MEDIA_BYTES) {
+            settled = true
+            clearIdle()
             upstreamRes.destroy()
             upstreamReq.destroy()
             res.destroy()
           }
         })
-        upstreamRes.on('error', () => res.destroy())
-        upstreamReq.on('error', () => res.destroy())
+        upstreamRes.on('error', () => {
+          settled = true
+          clearIdle()
+          res.destroy()
+        })
+        upstreamReq.on('error', () => {
+          clearIdle()
+          res.destroy()
+        })
         upstreamRes.on('end', () => {
+          settled = true
+          clearIdle()
           console.log(
             `[media] ${req.method} ${parsed.hostname} ${res.statusCode} ${received}B ${Date.now() - startedAt}ms`
           )
         })
+        upstreamRes.on('close', clearIdle)
         upstreamRes.pipe(res)
-        res.on('close', () => upstreamReq.destroy())
+        res.on('close', () => {
+          clearIdle()
+          upstreamReq.destroy()
+        })
       })
       .catch((error) => {
         fail(502, error.message || 'proxy error', error.message)
