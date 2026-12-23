@@ -10,7 +10,7 @@ import { fixImg, fmtSize } from '../utils'
 
 defineOptions({ name: 'Mine' })
 import SongItem from '../components/SongItem.vue'
-import { clearHistory, getHistory, playList, player, toggle } from '../play'
+import { clearHistory, clearQueue, getHistory, playList, player, toggle } from '../play'
 import { themeModeLabel, themeState, toggleTheme } from '../theme'
 import { showToast } from '../toast'
 
@@ -292,6 +292,7 @@ function clearAllHistory() {
 }
 
 function doLogout() {
+  clearQueue()
   logout()
   user.value = null
   likedPlaylist.value = null

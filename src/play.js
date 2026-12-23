@@ -5,6 +5,7 @@ import { showToast } from './toast'
 import { fixImg } from './utils'
 import { CONFIG, mediaProxyUrl } from './config'
 import { buildShuffleOrder, nextCycleOrder } from './services/playOrder.js'
+import { nextSequentialIndex, resolveResumeTime } from './services/playbackSession.js'
 import { evaluatePlaybackHealth } from './services/playbackWatchdog.js'
 
 const audio = new Audio()
@@ -28,7 +29,7 @@ export const player = reactive({
 
 let seq = 0
 let autoSkipCount = 0
-let resumeTime = 0
+let restoredResume = null
 let lastSave = 0
 let shuffleOrder = []
 let shufflePos = -1
@@ -117,7 +118,7 @@ function restoreState() {
     }
     player.currentTime = savedTime
     player.duration = (song.duration || 0) / 1000
-    resumeTime = player.currentTime
+    restoredResume = savedTime > 0 ? { hash: song.hash, time: savedTime } : null
     player.lyric = getCachedLyric(song.hash)
     if (!player.lyric.length) loadLyric(song, seq)
   } catch {
@@ -205,8 +206,8 @@ function recoverPlayback() {
   if (recovering || !player.current) return
   recovering = true
   const target = Number.isFinite(audio.currentTime) ? audio.currentTime : player.currentTime || 0
-  resumeTime = target
-  load(player.index, true).finally(() => {
+  const song = player.current
+  load(player.index, true, { hash: song.hash, time: target }).finally(() => {
     recovering = false
   })
 }
@@ -425,19 +426,20 @@ async function loadLyric(song, token, attempt = 0) {
   }
 }
 
-async function load(index, autoplay = true) {
+async function load(index, autoplay = true, resume = null) {
   if (index < 0 || index >= player.queue.length) return
   const token = ++seq
+  const song = player.queue[index]
+  const savedResume = restoredResume
+  restoredResume = null
   if (!auth.token) {
-    const cached = await getOffline(player.queue[index]?.hash).catch(() => null)
+    const cached = await getOffline(song?.hash).catch(() => null)
     if (token !== seq) return
     if (!cached) {
       showToast('请先登录后再播放该歌曲')
       return
     }
   }
-  player.index = index
-  const song = player.current
   player.loading = true
 
   try {
@@ -453,6 +455,9 @@ async function load(index, autoplay = true) {
     }
     if (token !== seq) return
     if (!url) throw new Error('该歌曲暂无播放地址')
+    const currentIndex = player.queue.indexOf(song)
+    if (currentIndex < 0) return
+    player.index = currentIndex
     // 真正切歌时才清空歌词和进度，避免加载中/失败时把当前歌词清空
     const cachedLyric = offlineLyric?.length ? offlineLyric : getCachedLyric(song.hash)
     player.lyric = cachedLyric
@@ -471,9 +476,8 @@ async function load(index, autoplay = true) {
     if (!offline && url && settings.autoCache && !navigator.connection?.saveData) {
       cacheSong(song, { url, silent: true }).catch(() => {})
     }
-    if (resumeTime > 0) {
-      const target = resumeTime
-      resumeTime = 0
+    const target = resolveResumeTime(song.hash, resume, savedResume)
+    if (target > 0) {
       audio.addEventListener(
         'loadedmetadata',
         () => {
@@ -493,7 +497,6 @@ async function load(index, autoplay = true) {
     saveProgress()
   } catch (error) {
     if (token === seq) {
-      player.playing = false
       const offline =
         error.offline || (typeof navigator !== 'undefined' && navigator.onLine === false)
       if (offline) {
@@ -501,7 +504,8 @@ async function load(index, autoplay = true) {
       } else if (auth.token && player.queue.length > 1 && autoSkipCount < Math.min(player.queue.length, CONFIG.maxAutoSkip)) {
         autoSkipCount += 1
         showToast(`${error.message || '播放失败'}，已自动切到下一首`)
-        next()
+        if (player.mode === 'shuffle') nextShuffle(song.hash)
+        else load(nextSequentialIndex(index, player.queue.length))
       } else {
         autoSkipCount = 0
         showToast(error.message || '播放失败')
@@ -622,17 +626,17 @@ function restoreShuffleState(saved) {
   else if (shufflePos < 0 || shufflePos >= shuffleOrder.length) shufflePos = 0
 }
 
-function nextShuffle() {
+function nextShuffle(fromHash = player.current?.hash) {
   syncShuffleOrder()
-  const currentHash = player.current?.hash
+  const currentHash = fromHash || player.current?.hash
   if (!shuffleOrder.length) startShuffle(currentHash)
-  if (shufflePos < 0) shufflePos = Math.max(shuffleOrder.indexOf(currentHash), 0)
-  if (shufflePos < shuffleOrder.length - 1) {
-    const nextHash = shuffleOrder[shufflePos + 1]
+  const currentPos = shuffleOrder.indexOf(currentHash)
+  if (currentPos >= 0 && currentPos < shuffleOrder.length - 1) {
+    const nextHash = shuffleOrder[currentPos + 1]
     const index = indexOfHash(nextHash)
     if (index >= 0) {
       pushShuffleHistory(currentHash)
-      shufflePos += 1
+      shufflePos = currentPos + 1
       load(index)
       return
     }

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { canCacheSong, selectEvictions } from '../src/services/offlinePolicy.js'
+import { nextSequentialIndex, resolveResumeTime } from '../src/services/playbackSession.js'
 import { nextThemeMode, resolveTheme, themeModeLabel } from '../src/services/themeMode.js'
 
 test('canCacheSong 需要登录且未缓存/未缓存中', () => {
@@ -22,6 +23,22 @@ test('selectEvictions 优先淘汰最旧数据并保留当前歌曲', () => {
   assert.equal(result.remainingTotal, 100)
   const allKeep = selectEvictions({ items: [{ hash: 'only', size: 100 }], totalSize: 100, needed: 100, maxBytes: 150, keepHash: 'only' })
   assert.deepEqual(allKeep.evicted, [])
+})
+
+test('恢复进度只应用于对应歌曲并优先使用本次请求', () => {
+  const recovery = { hash: 'a', time: 42 }
+  const restored = { hash: 'a', time: 18 }
+  assert.equal(resolveResumeTime('a', recovery, restored), 42)
+  assert.equal(resolveResumeTime('a', null, restored), 18)
+  assert.equal(resolveResumeTime('b', recovery, restored), 0)
+  assert.equal(resolveResumeTime('a', { hash: 'a', time: -1 }), 0)
+})
+
+test('播放失败后的顺序回退会跳过失败歌曲并正确循环', () => {
+  assert.equal(nextSequentialIndex(0, 3), 1)
+  assert.equal(nextSequentialIndex(2, 3), 0)
+  assert.equal(nextSequentialIndex(-1, 3), 0)
+  assert.equal(nextSequentialIndex(0, 0), -1)
 })
 
 test('主题模式循环与解析', () => {
