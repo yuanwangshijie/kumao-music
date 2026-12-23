@@ -127,17 +127,28 @@ async function request(path, { method = 'GET', params, body, signal } = {}) {
   const finalParams = method === 'POST' ? { ...params, _t: Date.now() } : params
 
   let res
+  const nativeAbort = typeof AbortController !== 'undefined'
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), CONFIG.requestTimeout)
+  let rejectTimeout = null
+  const timeoutPromise = nativeAbort
+    ? null
+    : new Promise((_, reject) => {
+        rejectTimeout = reject
+      })
+  const timer = setTimeout(() => {
+    if (nativeAbort) controller.abort()
+    else rejectTimeout?.(Object.assign(new Error('timeout'), { name: 'AbortError' }))
+  }, CONFIG.requestTimeout)
   const onExternalAbort = () => controller.abort()
   signal?.addEventListener('abort', onExternalAbort, { once: true })
   try {
-    res = await fetch(BASE + path + query(finalParams), {
+    const fetchPromise = fetch(BASE + path + query(finalParams), {
       method,
       headers,
       body: body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     })
+    res = await (timeoutPromise ? Promise.race([fetchPromise, timeoutPromise]) : fetchPromise)
   } catch (err) {
     clearTimeout(timer)
     signal?.removeEventListener('abort', onExternalAbort)

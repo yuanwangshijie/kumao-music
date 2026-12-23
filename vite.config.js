@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import legacy from '@vitejs/plugin-legacy'
 
 const buildVersion = String(Date.now())
 const apiTarget = process.env.API_PROXY_TARGET || 'http://127.0.0.1:3000'
@@ -11,6 +12,11 @@ export default defineConfig({
   },
   plugins: [
     vue(),
+    legacy({
+      targets: ['chrome >= 49', 'android >= 4.4', 'safari >= 10'],
+      renderLegacyChunks: true,
+      polyfills: true,
+    }),
     {
       name: 'emit-version-json',
       generateBundle() {
@@ -22,6 +28,9 @@ export default defineConfig({
       },
     },
   ],
+  build: {
+    cssTarget: 'chrome49',
+  },
   server: {
     host: true,
     proxy: {

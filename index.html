@@ -13,10 +13,19 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <script src="/theme-init.js"></script>
+    <script src="/boot-check.js"></script>
     <title>酷猫音乐</title>
   </head>
   <body>
     <div id="app"></div>
+    <div id="boot-fallback" hidden style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:#0c0d12;color:#f2f4f9;font-family:sans-serif;text-align:center;z-index:9999">
+      <div>
+        <div style="font-size:17px;font-weight:600">页面加载失败</div>
+        <div style="margin-top:10px;font-size:13px;line-height:1.7;color:#99a1b3">
+          当前浏览器版本可能过低或网络异常。<br />请升级浏览器（建议 Chrome 80+）后重试。
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
