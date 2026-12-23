@@ -1,7 +1,10 @@
 ;(function () {
   function showFallback() {
     var el = document.getElementById('boot-fallback')
-    if (el) el.hidden = false
+    if (el) {
+      el.hidden = false
+      el.style.display = 'flex'
+    }
   }
   function supported() {
     return (
