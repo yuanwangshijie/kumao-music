@@ -445,7 +445,7 @@ html[data-theme='light'] .art {
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: calc(14px + env(safe-area-inset-top)) 22px calc(16px + env(safe-area-inset-bottom));
+  padding: calc(14px + var(--safe-top)) 22px calc(16px + var(--safe-bottom));
   overflow: hidden;
   animation: player-in 0.22s cubic-bezier(0.32, 0.72, 0, 1);
 }
@@ -463,6 +463,10 @@ to {
 
 .player-bg {
   position: absolute;
+  top: -40px;
+  right: -40px;
+  bottom: -40px;
+  left: -40px;
   inset: -40px;
   background-size: cover;
   background-position: center;
@@ -473,6 +477,10 @@ to {
 
 .player-mask {
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   background: linear-gradient(180deg, rgba(12, 13, 18, 0.35), rgba(12, 13, 18, 0.92) 62%, #0c0d12);
 }
@@ -524,6 +532,10 @@ to {
 }
 
 .art {
+  width: 62vw;
+  height: 62vw;
+  max-width: 280px;
+  max-height: 280px;
   width: min(62vw, 280px);
   height: min(62vw, 280px);
   border-radius: 50%;
@@ -603,7 +615,7 @@ to {
 }
 
 .player.lyric-full {
-  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  padding-bottom: calc(12px + var(--safe-bottom));
 }
 
 .player.lyric-full .player-top,
@@ -618,9 +630,9 @@ to {
 }
 
 .player.lyric-full .lyrics-wrap {
-  margin-top: calc(16px + env(safe-area-inset-top));
-  margin-left: env(safe-area-inset-left);
-  margin-right: env(safe-area-inset-right);
+  margin-top: calc(16px + var(--safe-top));
+  margin-left: var(--safe-left);
+  margin-right: var(--safe-right);
 }
 
 .player.lyric-full .lyrics {
@@ -721,8 +733,8 @@ to {
 
 .lyric-close {
   position: absolute;
-  top: calc(12px + env(safe-area-inset-top));
-  right: calc(14px + env(safe-area-inset-right));
+  top: calc(12px + var(--safe-top));
+  right: calc(14px + var(--safe-right));
   z-index: 5;
   display: flex;
   align-items: center;
@@ -890,7 +902,7 @@ to {
 
 @media (max-height: 520px) {
   .player.lyric-full .lyrics-wrap {
-    margin-top: calc(8px + env(safe-area-inset-top));
+    margin-top: calc(8px + var(--safe-top));
   }
 
 .player.lyric-full .lyric-line {

@@ -31,6 +31,7 @@ if (typeof window !== 'undefined' && typeof window.AbortController === 'undefine
       }
     }
   }
+  AbortControllerPolyfill.__kumaoPolyfill = true
   window.AbortController = AbortControllerPolyfill
   window.AbortSignal = AbortSignalPolyfill
 }

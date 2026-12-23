@@ -64,6 +64,10 @@ function toggleAutoCache(event) {
 
 .quality-mask {
   position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   z-index: 60;
   display: flex;
@@ -76,7 +80,7 @@ function toggleAutoCache(event) {
   position: relative;
   width: 100%;
   max-width: 520px;
-  padding: 0 16px calc(16px + env(safe-area-inset-bottom));
+  padding: 0 16px calc(16px + var(--safe-bottom));
   border: 1px solid var(--glass-border);
   border-bottom: 0;
   border-radius: 28px 28px 0 0;
@@ -173,5 +177,10 @@ function toggleAutoCache(event) {
   height: 20px;
   flex: none;
   accent-color: var(--primary);
+}
+@supports not (translate: 0 0) {
+  .quality-sheet::before {
+    transform: translateX(-50%);
+  }
 }
 </style>

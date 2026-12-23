@@ -127,7 +127,8 @@ async function request(path, { method = 'GET', params, body, signal } = {}) {
   const finalParams = method === 'POST' ? { ...params, _t: Date.now() } : params
 
   let res
-  const nativeAbort = typeof AbortController !== 'undefined'
+  const nativeAbort =
+    typeof AbortController !== 'undefined' && !AbortController.__kumaoPolyfill
   const controller = new AbortController()
   let rejectTimeout = null
   const timeoutPromise = nativeAbort
@@ -139,7 +140,14 @@ async function request(path, { method = 'GET', params, body, signal } = {}) {
     if (nativeAbort) controller.abort()
     else rejectTimeout?.(Object.assign(new Error('timeout'), { name: 'AbortError' }))
   }, CONFIG.requestTimeout)
-  const onExternalAbort = () => controller.abort()
+  const onExternalAbort = () => {
+    if (nativeAbort) controller.abort()
+    else {
+      controller.abort()
+      rejectTimeout?.(Object.assign(new Error('aborted'), { name: 'AbortError' }))
+    }
+  }
+  if (signal?.aborted) onExternalAbort()
   signal?.addEventListener('abort', onExternalAbort, { once: true })
   try {
     const fetchPromise = fetch(BASE + path + query(finalParams), {

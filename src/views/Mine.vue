@@ -858,6 +858,10 @@ html[data-theme='light'] .user-action.done {
 
 .confirm-mask {
   position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   z-index: 80;
   display: flex;
@@ -868,6 +872,8 @@ html[data-theme='light'] .user-action.done {
 }
 
 .confirm-panel {
+  width: 100%;
+  max-width: 320px;
   width: min(320px, 100%);
   padding: 20px 18px 16px;
   border-radius: 20px;
@@ -906,6 +912,10 @@ html[data-theme='light'] .user-action.done {
 
 .qr-mask {
   position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   z-index: 50;
   display: flex;
