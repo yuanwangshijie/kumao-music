@@ -43,6 +43,14 @@ test('toSong 归一化字段并保留原始封面地址', () => {
   assert.equal(song.cover, 'http://img.example.com/240/a.jpg')
 })
 
+test('toSong 支持歌单 timelen 字段与文件大小回退', () => {
+  const timed = toSong({ hash: 'h1', name: 'Song', timelen: 301453 })
+  assert.equal(timed.duration, 301453)
+
+  const estimated = toSong({ hash: 'h2', name: 'Song', size: 4823865 })
+  assert.equal(estimated.duration, 301492)
+})
+
 test('fixImg 仅代理 http 地址', () => {
   assert.equal(fixImg(''), '')
   assert.equal(fixImg('https://a.com/x.jpg'), 'https://a.com/x.jpg')

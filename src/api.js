@@ -358,7 +358,7 @@ export const api = {
       signal: options.signal,
     }).then((j) => (j.data?.songlist || []).map(toSong).filter((s) => s.hash)),
 
-  playlistSongs: (id, pagesize = 50, options = {}) =>
+  playlistSongs: (id, pagesize = 200, options = {}) =>
     request('/playlist/track/all', {
       params: { id, pagesize, _t: Date.now() },
       signal: options.signal,
