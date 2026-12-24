@@ -6,7 +6,11 @@ import { fixImg } from './utils'
 import { CONFIG, mediaProxyUrl } from './config'
 import { buildShuffleOrder, nextCycleOrder } from './services/playOrder.js'
 import { playMedia } from './services/mediaPlayback.js'
-import { nextSequentialIndex, resolveResumeTime } from './services/playbackSession.js'
+import {
+  nextSequentialIndex,
+  resolveResumeTime,
+  shouldResumeTransientPause,
+} from './services/playbackSession.js'
 import { evaluatePlaybackHealth } from './services/playbackWatchdog.js'
 
 const audio = new Audio()
@@ -35,6 +39,12 @@ export const player = reactive({
 let seq = 0
 let autoSkipCount = 0
 let restoredResume = null
+let wantPlaying = false
+let transientPlaybackUntil = 0
+let mediaSwitchPending = false
+let retryPlaybackListener = null
+let lastMediaAction = ''
+let lastMediaActionAt = 0
 let lastSave = 0
 let shuffleOrder = []
 let shufflePos = -1
@@ -43,6 +53,7 @@ const SHUFFLE_HISTORY_LIMIT = 50
 const STALL_CHECK_INTERVAL = 2500
 const STALL_THRESHOLD = 6000
 const MAX_RECOVER_ATTEMPTS = 2
+const TRANSIENT_PLAYBACK_GUARD = 3000
 let watchdogTimer = null
 let lastProgressAt = Date.now()
 let lastProgressTime = -1
@@ -52,6 +63,31 @@ let recovering = false
 const STATE_KEY = 'kg_player'
 const TIME_KEY = 'kg_player_time'
 const LYRIC_KEY = 'kg_lyric'
+
+function isTransientPause() {
+  return shouldResumeTransientPause({
+    wantPlaying,
+    guardUntil: transientPlaybackUntil,
+    now: Date.now(),
+  })
+}
+
+function clearPlaybackRetry() {
+  if (!retryPlaybackListener) return
+  audio.removeEventListener('canplay', retryPlaybackListener)
+  retryPlaybackListener = null
+}
+
+function armPlaybackRetry(token) {
+  clearPlaybackRetry()
+  const retry = () => {
+    if (token !== seq) return
+    clearPlaybackRetry()
+    if (wantPlaying && audio.paused) playAudio()
+  }
+  retryPlaybackListener = retry
+  audio.addEventListener('canplay', retry)
+}
 
 function getCachedLyric(hash) {
   try {
@@ -225,6 +261,9 @@ function handlePlaybackStall() {
   }
   if (recoverAttempts >= MAX_RECOVER_ATTEMPTS) {
     stopWatchdog()
+    wantPlaying = false
+    transientPlaybackUntil = 0
+    mediaSwitchPending = false
     player.playing = false
     audio.pause()
     showToast('播放卡住，请点击播放重试')
@@ -263,6 +302,7 @@ audio.addEventListener('play', () => {
   if (isMediaSessionSupported()) navigator.mediaSession.playbackState = 'playing'
 })
 audio.addEventListener('playing', () => {
+  wantPlaying = true
   player.playing = true
   markProgress()
   startWatchdog()
@@ -278,6 +318,22 @@ audio.addEventListener('error', () => {
 })
 audio.addEventListener('pause', () => {
   if (!audio.paused) return
+  if (isTransientPause()) {
+    if (isMediaSessionSupported()) {
+      try {
+        navigator.mediaSession.playbackState = 'playing'
+      } catch {
+        // 旧浏览器可能拒绝写入媒体状态
+      }
+    }
+    setTimeout(() => {
+      if (wantPlaying && audio.paused && isTransientPause()) playAudio()
+    }, 80)
+    return
+  }
+  wantPlaying = false
+  transientPlaybackUntil = 0
+  mediaSwitchPending = false
   player.playing = false
   stopWatchdog()
   if (isMediaSessionSupported()) navigator.mediaSession.playbackState = 'paused'
@@ -320,6 +376,24 @@ function bindAction(action, handler) {
   } catch {
     // 浏览器不支持该动作时忽略
   }
+}
+
+function runMediaTrackAction(action, handler) {
+  const now = Date.now()
+  if (lastMediaAction === action && now - lastMediaActionAt < 200) return
+  lastMediaAction = action
+  lastMediaActionAt = now
+  wantPlaying = true
+  mediaSwitchPending = true
+  transientPlaybackUntil = now + TRANSIENT_PLAYBACK_GUARD
+  if (isMediaSessionSupported()) {
+    try {
+      navigator.mediaSession.playbackState = 'playing'
+    } catch {
+      // 部分旧浏览器不允许直接写入播放状态
+    }
+  }
+  handler()
 }
 
 function mediaArtworkUrl(url, size) {
@@ -377,12 +451,24 @@ let lastPositionUpdate = 0
 
 if (isMediaSessionSupported()) {
   bindAction('play', () => {
+    wantPlaying = true
+    transientPlaybackUntil = 0
+    mediaSwitchPending = false
     if (audio.paused) playAudio()
   })
-  bindAction('pause', () => audio.pause())
-  bindAction('previoustrack', () => prev())
-  bindAction('nexttrack', () => next())
+  bindAction('pause', () => {
+    if (isTransientPause()) return
+    wantPlaying = false
+    transientPlaybackUntil = 0
+    mediaSwitchPending = false
+    audio.pause()
+  })
+  bindAction('previoustrack', () => runMediaTrackAction('previous', prev))
+  bindAction('nexttrack', () => runMediaTrackAction('next', next))
   bindAction('stop', () => {
+    wantPlaying = false
+    transientPlaybackUntil = 0
+    mediaSwitchPending = false
     audio.pause()
     audio.currentTime = 0
     document.title = DEFAULT_TITLE
@@ -398,6 +484,23 @@ if (isMediaSessionSupported()) {
       Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : player.duration || 0
     const target = (audio.currentTime || 0) + (details?.seekOffset || 10)
     seek(max ? Math.min(max, target) : target)
+  })
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', (event) => {
+    const key = event.key || ''
+    const code = event.keyCode || event.which
+    if (key === 'MediaTrackNext' || key === 'MediaNextTrack' || code === 176) {
+      event.preventDefault()
+      runMediaTrackAction('next', next)
+    } else if (key === 'MediaTrackPrevious' || key === 'MediaPrevTrack' || code === 177) {
+      event.preventDefault()
+      runMediaTrackAction('previous', prev)
+    } else if (key === 'MediaPlayPause' || code === 179) {
+      event.preventDefault()
+      toggle()
+    }
   })
 }
 
@@ -475,6 +578,17 @@ async function load(index, autoplay = true, resume = null) {
     if (player.lyric.length) syncLyric()
     // HTTPS 页面不能直接播放 http 音频，统一走同源 /media 代理
     const playUrl = !offline && url.startsWith('http://') ? mediaProxyUrl(url) : url
+    if (autoplay) {
+      wantPlaying = true
+      if (mediaSwitchPending) {
+        mediaSwitchPending = false
+        transientPlaybackUntil = Date.now() + TRANSIENT_PLAYBACK_GUARD
+      }
+    } else {
+      wantPlaying = false
+      transientPlaybackUntil = 0
+      clearPlaybackRetry()
+    }
     audio.src = playUrl
     audio.playbackRate = player.rate
     lastProgressAt = Date.now()
@@ -493,8 +607,11 @@ async function load(index, autoplay = true, resume = null) {
       audio.addEventListener('loadedmetadata', restorePosition)
     }
     if (autoplay) {
+      armPlaybackRetry(token)
       playAudio((error) => {
-        if (error?.name === 'NotAllowedError') showToast('点击播放按钮开始播放')
+        if (error?.name === 'NotAllowedError' && !isTransientPause()) {
+          showToast('点击播放按钮开始播放')
+        }
       })
     }
     addHistory(song)
@@ -506,6 +623,7 @@ async function load(index, autoplay = true, resume = null) {
       const offline =
         error.offline || (typeof navigator !== 'undefined' && navigator.onLine === false)
       if (offline) {
+        mediaSwitchPending = false
         showToast('离线模式无法播放该歌曲，请联网后缓存')
       } else if (auth.token && player.queue.length > 1 && autoSkipCount < Math.min(player.queue.length, CONFIG.maxAutoSkip)) {
         autoSkipCount += 1
@@ -513,6 +631,7 @@ async function load(index, autoplay = true, resume = null) {
         if (player.mode === 'shuffle') nextShuffle(song.hash)
         else load(nextSequentialIndex(index, player.queue.length))
       } else {
+        mediaSwitchPending = false
         autoSkipCount = 0
         showToast(error.message || '播放失败')
       }
@@ -556,8 +675,16 @@ export function toggle() {
     load(player.index, true)
     return
   }
-  if (audio.paused) playAudio()
-  else audio.pause()
+  if (audio.paused) {
+    wantPlaying = true
+    transientPlaybackUntil = 0
+    playAudio()
+  } else {
+    wantPlaying = false
+    transientPlaybackUntil = 0
+    mediaSwitchPending = false
+    audio.pause()
+  }
 }
 
 function randomIndex() {
@@ -710,6 +837,10 @@ export function playAt(index) {
 
 function stopPlayback() {
   seq += 1
+  wantPlaying = false
+  transientPlaybackUntil = 0
+  mediaSwitchPending = false
+  clearPlaybackRetry()
   stopWatchdog()
   resetRecovery()
   shuffleOrder = []
@@ -791,6 +922,9 @@ function checkSleep() {
   if (!sleep.until) return
   if (sleep.now >= sleep.until) {
     sleep.until = 0
+    wantPlaying = false
+    transientPlaybackUntil = 0
+    mediaSwitchPending = false
     localStorage.removeItem(SLEEP_KEY)
     audio.pause()
     showToast('睡眠定时器已停止播放')

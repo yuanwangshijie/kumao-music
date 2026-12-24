@@ -11,3 +11,7 @@ export function nextSequentialIndex(index, length) {
   const current = Number.isFinite(index) ? Math.trunc(index) : -1
   return (current + 1) % length
 }
+
+export function shouldResumeTransientPause({ wantPlaying, guardUntil, now }) {
+  return Boolean(wantPlaying && guardUntil > now)
+}

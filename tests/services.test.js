@@ -2,7 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { canCacheSong, selectEvictions } from '../src/services/offlinePolicy.js'
 import { playMedia } from '../src/services/mediaPlayback.js'
-import { nextSequentialIndex, resolveResumeTime } from '../src/services/playbackSession.js'
+import {
+  nextSequentialIndex,
+  resolveResumeTime,
+  shouldResumeTransientPause,
+} from '../src/services/playbackSession.js'
 import { nextThemeMode, resolveTheme, themeModeLabel } from '../src/services/themeMode.js'
 
 test('canCacheSong 需要登录且未缓存/未缓存中', () => {
@@ -40,6 +44,12 @@ test('播放失败后的顺序回退会跳过失败歌曲并正确循环', () =>
   assert.equal(nextSequentialIndex(2, 3), 0)
   assert.equal(nextSequentialIndex(-1, 3), 0)
   assert.equal(nextSequentialIndex(0, 0), -1)
+})
+
+test('车机切歌后的短暂暂停状态会恢复，真实暂停和过期状态不会', () => {
+  assert.equal(shouldResumeTransientPause({ wantPlaying: true, guardUntil: 3000, now: 1000 }), true)
+  assert.equal(shouldResumeTransientPause({ wantPlaying: false, guardUntil: 3000, now: 1000 }), false)
+  assert.equal(shouldResumeTransientPause({ wantPlaying: true, guardUntil: 3000, now: 3000 }), false)
 })
 
 test('旧浏览器 play() 返回 undefined 或直接抛错时不中断后续流程', async () => {
