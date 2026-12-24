@@ -302,6 +302,16 @@ onMounted(async () => {
   }
 }
 
+@media (min-width: 760px) {
+  .discover-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .grid-cover {
+    height: 213px;
+  }
+}
+
 .grid-name {
   margin-top: 8px;
   font-size: 13px;

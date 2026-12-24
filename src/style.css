@@ -9,7 +9,7 @@
   --primary: #4c8dff;
   --primary-2: #7b5cff;
   --line: rgba(255, 255, 255, 0.07);
-  --dock-bg: rgba(12, 13, 18, 0.96);
+  --dock-bg: #0c0d12;
   --glass-bg: rgba(20, 23, 32, 0.62);
   --glass-border: rgba(255, 255, 255, 0.12);
   --glass-highlight: rgba(255, 255, 255, 0.18);
@@ -46,7 +46,7 @@
   --primary: #3b7cff;
   --primary-2: #6a4dff;
   --line: rgba(15, 23, 42, 0.09);
-  --dock-bg: rgba(255, 255, 255, 0.96);
+  --dock-bg: #ffffff;
   --glass-bg: rgba(255, 255, 255, 0.72);
   --glass-border: rgba(15, 23, 42, 0.08);
   --glass-highlight: rgba(255, 255, 255, 0.9);
@@ -375,7 +375,7 @@ body,
   width: calc(100% - 24px);
   max-width: 496px;
   overflow: hidden;
-  background: var(--glass-bg);
+  background: var(--dock-bg);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-border);
@@ -519,39 +519,88 @@ html.keyboard-open .bottom-dock {
   }
 }
 
-/* 旧版 Chromium 不支持 flex gap / translate / inset 时的回退 */
-@supports not (gap: 1px) {
-  .back-bar > * + * { margin-left: 10px; }
-  .hscroll > * + * { margin-left: 12px; }
-  .chip-row > * { margin: 0 8px 8px 0; }
-  .pill-btn > * + * { margin-left: 6px; }
-  .tabbar a > * + * { margin-top: 3px; }
-  .controls > * + * { margin-left: 34px; }
-  .bottom-actions > * + * { margin-left: 4px; }
-  .user-actions > * + * { margin-left: 8px; }
-  .user-action > * + * { margin-left: 6px; }
-  .theme-btn > * + * { margin-left: 6px; }
-  .login-tabs > * + * { margin-left: 8px; }
-  .code-row > * + * { margin-left: 8px; }
-  .list-actions > * + * { margin-left: 8px; }
-  .search-entry > * + * { margin-left: 8px; }
-  .search-bar > * + * { margin-left: 8px; }
-  .suggestion-item > * + * { margin-left: 10px; }
-  .profile > * + * { margin-left: 14px; }
-  .section-head > * + * { margin-left: 8px; }
-  .quality-option > * + * { margin-left: 10px; }
-  .comment-input-row > * + * { margin-left: 8px; }
-  .comment-item > * + * { margin-left: 10px; }
-  .comment-like > * + * { margin-left: 4px; }
-  .offline-head-actions > * + * { margin-left: 10px; }
-  .offline-item > * + * { margin-left: 8px; }
-  .offline-main > * + * { margin-left: 10px; }
-  .confirm-actions > * + * { margin-left: 10px; }
-  .sheet-head > * + * { margin-left: 10px; }
-  .queue-item > * + * { margin-left: 10px; }
-  .song > * + * { margin-left: 10px; }
-  .auto-cache-row > * + * { margin-left: 12px; }
-  .auto-cache-row > span > * + * { margin-top: 2px; }
+/* 旧版 Chromium 不支持 Flex Gap 时的回退 */
+.no-flex-gap .back-bar,
+.no-flex-gap .hscroll,
+.no-flex-gap .chip-row,
+.no-flex-gap .pill-btn,
+.no-flex-gap .tabbar a,
+.no-flex-gap .controls,
+.no-flex-gap .bottom-actions,
+.no-flex-gap .user-actions,
+.no-flex-gap .user-action,
+.no-flex-gap .theme-btn,
+.no-flex-gap .login-tabs,
+.no-flex-gap .code-row,
+.no-flex-gap .list-actions,
+.no-flex-gap .search-entry,
+.no-flex-gap .search-bar,
+.no-flex-gap .suggestion-item,
+.no-flex-gap .profile,
+.no-flex-gap .section-head,
+.no-flex-gap .quality-option,
+.no-flex-gap .comment-input-row,
+.no-flex-gap .comment-item,
+.no-flex-gap .comment-like,
+.no-flex-gap .offline-head-actions,
+.no-flex-gap .offline-item,
+.no-flex-gap .offline-main,
+.no-flex-gap .confirm-actions,
+.no-flex-gap .sheet-head,
+.no-flex-gap .queue-item,
+.no-flex-gap .song,
+.no-flex-gap .auto-cache-row,
+.no-flex-gap .auto-cache-row > span,
+.no-flex-gap .scrub-indicator {
+  gap: 0 !important;
+}
+
+.no-flex-gap .back-bar > * + * { margin-left: 10px; }
+.no-flex-gap .hscroll > * + * { margin-left: 12px; }
+.no-flex-gap .chip-row > * { margin: 0 8px 8px 0; }
+.no-flex-gap .pill-btn > * + * { margin-left: 6px; }
+.no-flex-gap .tabbar a > * + * { margin-top: 3px; }
+.no-flex-gap .controls > * + * { margin-left: 34px; }
+.no-flex-gap .bottom-actions > * + * { margin-left: 4px; }
+.no-flex-gap .user-actions > * + * { margin-left: 8px; }
+.no-flex-gap .user-action > * + * { margin-left: 6px; }
+.no-flex-gap .theme-btn > * + * { margin-left: 6px; }
+.no-flex-gap .login-tabs > * + * { margin-left: 8px; }
+.no-flex-gap .code-row > * + * { margin-left: 8px; }
+.no-flex-gap .list-actions > * + * { margin-left: 8px; }
+.no-flex-gap .search-entry > * + * { margin-left: 8px; }
+.no-flex-gap .search-bar > * + * { margin-left: 8px; }
+.no-flex-gap .suggestion-item > * + * { margin-left: 10px; }
+.no-flex-gap .profile > * + * { margin-left: 14px; }
+.no-flex-gap .section-head > * + * { margin-left: 8px; }
+.no-flex-gap .quality-option > * + * { margin-left: 10px; }
+.no-flex-gap .comment-input-row > * + * { margin-left: 8px; }
+.no-flex-gap .comment-item > * + * { margin-left: 10px; }
+.no-flex-gap .comment-like > * + * { margin-left: 4px; }
+.no-flex-gap .offline-head-actions > * + * { margin-left: 10px; }
+.no-flex-gap .offline-item > * + * { margin-left: 8px; }
+.no-flex-gap .offline-main > * + * { margin-left: 10px; }
+.no-flex-gap .confirm-actions > * + * { margin-left: 10px; }
+.no-flex-gap .sheet-head > * + * { margin-left: 10px; }
+.no-flex-gap .queue-item > * + * { margin-left: 10px; }
+.no-flex-gap .song > * + * { margin-left: 10px; }
+.no-flex-gap .auto-cache-row > * + * { margin-left: 12px; }
+.no-flex-gap .auto-cache-row > span > * + * { margin-top: 2px; }
+.no-flex-gap .scrub-indicator > * + * { margin-left: 10px; }
+
+@media (min-width: 760px) {
+  .shell {
+    max-width: 760px;
+  }
+
+  .bottom-dock {
+    max-width: 736px;
+  }
+
+  .page {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
 }
 
 @supports not (display: grid) {

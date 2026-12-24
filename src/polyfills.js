@@ -35,3 +35,19 @@ if (typeof window !== 'undefined' && typeof window.AbortController === 'undefine
   window.AbortController = AbortControllerPolyfill
   window.AbortSignal = AbortSignalPolyfill
 }
+
+// 旧 Chromium 会识别 gap 属性但不支持 Flex Gap，用真实布局结果判断
+if (typeof document !== 'undefined') {
+  const flex = document.createElement('div')
+  const first = document.createElement('span')
+  const second = document.createElement('span')
+  flex.style.cssText = 'position:absolute;visibility:hidden;display:flex;gap:4px'
+  first.style.cssText = 'width:1px;flex:none'
+  second.style.cssText = 'width:1px;flex:none'
+  flex.appendChild(first)
+  flex.appendChild(second)
+  document.documentElement.appendChild(flex)
+  const supported = flex.getBoundingClientRect().width >= 6
+  flex.parentNode.removeChild(flex)
+  if (!supported) document.documentElement.classList.add('no-flex-gap')
+}
