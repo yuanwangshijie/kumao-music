@@ -9,6 +9,7 @@ let queueDrag = null
 
 function startQueueDrag(index, event) {
   const row = event.currentTarget.closest('.queue-item')
+  event.preventDefault()
   queueDrag = { index, startY: event.touches[0].clientY, height: row?.offsetHeight || 44 }
   dragIndex.value = index
 }
@@ -50,7 +51,7 @@ function cancelQueueDrag() {
                 <span
                   class="queue-drag"
                   aria-hidden="true"
-                  @touchstart.passive="startQueueDrag(i, $event)"
+                  @touchstart="startQueueDrag(i, $event)"
                   @touchend="endQueueDrag"
                   @touchcancel="cancelQueueDrag"
                 >⋮⋮</span>

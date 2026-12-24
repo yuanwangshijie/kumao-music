@@ -50,4 +50,11 @@ if (typeof document !== 'undefined') {
   const supported = flex.getBoundingClientRect().width >= 6
   flex.parentNode.removeChild(flex)
   if (!supported) document.documentElement.classList.add('no-flex-gap')
+
+  const supportsBackdrop =
+    typeof CSS !== 'undefined' &&
+    typeof CSS.supports === 'function' &&
+    (CSS.supports('backdrop-filter', 'blur(1px)') ||
+      CSS.supports('-webkit-backdrop-filter', 'blur(1px)'))
+  if (!supportsBackdrop) document.documentElement.classList.add('no-backdrop-filter')
 }

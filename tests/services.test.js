@@ -5,7 +5,6 @@ import { playMedia } from '../src/services/mediaPlayback.js'
 import {
   nextSequentialIndex,
   resolveResumeTime,
-  shouldHoldBackgroundPlayback,
   shouldResumeTransientPause,
 } from '../src/services/playbackSession.js'
 import { nextThemeMode, resolveTheme, themeModeLabel } from '../src/services/themeMode.js'
@@ -67,25 +66,6 @@ test('车机切歌后的短暂暂停状态会恢复，真实暂停和过期状�
   assert.equal(shouldResumeTransientPause({ wantPlaying: true, guardUntil: 3000, now: 1000 }), true)
   assert.equal(shouldResumeTransientPause({ wantPlaying: false, guardUntil: 3000, now: 1000 }), false)
   assert.equal(shouldResumeTransientPause({ wantPlaying: true, guardUntil: 3000, now: 3000 }), false)
-})
-
-test('仅在后台播放意图仍然存在时接管浏览器自动暂停', () => {
-  assert.equal(
-    shouldHoldBackgroundPlayback({ hidden: true, wantPlaying: true, ended: false }),
-    true
-  )
-  assert.equal(
-    shouldHoldBackgroundPlayback({ hidden: false, wantPlaying: true, ended: false }),
-    false
-  )
-  assert.equal(
-    shouldHoldBackgroundPlayback({ hidden: true, wantPlaying: false, ended: false }),
-    false
-  )
-  assert.equal(
-    shouldHoldBackgroundPlayback({ hidden: true, wantPlaying: true, ended: true }),
-    false
-  )
 })
 
 test('旧浏览器 play() 返回 undefined 或直接抛错时不中断后续流程', async () => {

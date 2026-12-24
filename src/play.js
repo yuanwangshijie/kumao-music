@@ -9,7 +9,6 @@ import { playMedia } from './services/mediaPlayback.js'
 import {
   nextSequentialIndex,
   resolveResumeTime,
-  shouldHoldBackgroundPlayback,
   shouldResumeTransientPause,
 } from './services/playbackSession.js'
 import { evaluatePlaybackHealth } from './services/playbackWatchdog.js'
@@ -55,11 +54,7 @@ const STALL_CHECK_INTERVAL = 2500
 const STALL_THRESHOLD = 6000
 const MAX_RECOVER_ATTEMPTS = 2
 const TRANSIENT_PLAYBACK_GUARD = 3000
-const MAX_BACKGROUND_RESUME_ATTEMPTS = 1
 let watchdogTimer = null
-let backgroundResumeAttempts = 0
-let backgroundStableAt = 0
-let backgroundResumeTimer = null
 let lastProgressAt = Date.now()
 let lastProgressTime = -1
 let recoverAttempts = 0
@@ -81,12 +76,6 @@ function clearPlaybackRetry() {
   if (!retryPlaybackListener) return
   audio.removeEventListener('canplay', retryPlaybackListener)
   retryPlaybackListener = null
-}
-
-function clearBackgroundResume() {
-  if (!backgroundResumeTimer) return
-  clearTimeout(backgroundResumeTimer)
-  backgroundResumeTimer = null
 }
 
 function armPlaybackRetry(token) {
@@ -272,8 +261,6 @@ function handlePlaybackStall() {
   }
   if (recoverAttempts >= MAX_RECOVER_ATTEMPTS) {
     stopWatchdog()
-    clearBackgroundResume()
-    backgroundResumeAttempts = 0
     wantPlaying = false
     transientPlaybackUntil = 0
     mediaSwitchPending = false
@@ -289,18 +276,9 @@ function handlePlaybackStall() {
 
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      clearBackgroundResume()
-      backgroundResumeAttempts = 0
-      backgroundStableAt = wantPlaying ? Date.now() : 0
-      return
-    }
-    clearBackgroundResume()
-    backgroundResumeAttempts = 0
-    backgroundStableAt = 0
-    if (!wantPlaying) return
+    if (document.hidden || !player.playing) return
     setTimeout(() => {
-      if (wantPlaying && audio.paused && !audio.ended && !player.loading) {
+      if (player.playing && audio.paused && !player.loading) {
         playAudio(() => recoverPlayback())
       }
       checkPlaybackHealth()
@@ -326,7 +304,6 @@ audio.addEventListener('play', () => {
 audio.addEventListener('playing', () => {
   wantPlaying = true
   recoverAttempts = 0
-  if (typeof document !== 'undefined' && document.hidden) backgroundStableAt = Date.now()
   player.playing = true
   markProgress()
   startWatchdog()
@@ -353,37 +330,6 @@ audio.addEventListener('pause', () => {
     setTimeout(() => {
       if (wantPlaying && audio.paused && isTransientPause()) playAudio()
     }, 80)
-    return
-  }
-  if (
-    typeof document !== 'undefined' &&
-    shouldHoldBackgroundPlayback({ hidden: document.hidden, wantPlaying, ended: audio.ended })
-  ) {
-    if (Date.now() - backgroundStableAt >= 10000) backgroundResumeAttempts = 0
-    if (backgroundResumeAttempts < MAX_BACKGROUND_RESUME_ATTEMPTS) {
-      backgroundResumeAttempts += 1
-      backgroundStableAt = 0
-      if (isMediaSessionSupported()) {
-        try {
-          navigator.mediaSession.playbackState = 'playing'
-        } catch {
-          // 部分旧浏览器不允许写入媒体状态
-        }
-      }
-      clearBackgroundResume()
-      backgroundResumeTimer = setTimeout(() => {
-        backgroundResumeTimer = null
-        if (
-          typeof document !== 'undefined' &&
-          document.hidden &&
-          wantPlaying &&
-          audio.paused &&
-          !audio.ended
-        ) {
-          playAudio()
-        }
-      }, 500)
-    }
     return
   }
   wantPlaying = false
@@ -513,8 +459,6 @@ if (isMediaSessionSupported()) {
   })
   bindAction('pause', () => {
     if (isTransientPause()) return
-    clearBackgroundResume()
-    backgroundResumeAttempts = 0
     wantPlaying = false
     transientPlaybackUntil = 0
     mediaSwitchPending = false
@@ -523,8 +467,6 @@ if (isMediaSessionSupported()) {
   bindAction('previoustrack', () => runMediaTrackAction('previous', prev))
   bindAction('nexttrack', () => runMediaTrackAction('next', next))
   bindAction('stop', () => {
-    clearBackgroundResume()
-    backgroundResumeAttempts = 0
     wantPlaying = false
     transientPlaybackUntil = 0
     mediaSwitchPending = false
@@ -739,8 +681,6 @@ export function toggle() {
     transientPlaybackUntil = 0
     playAudio()
   } else {
-    clearBackgroundResume()
-    backgroundResumeAttempts = 0
     wantPlaying = false
     transientPlaybackUntil = 0
     mediaSwitchPending = false
@@ -901,9 +841,6 @@ function stopPlayback() {
   wantPlaying = false
   transientPlaybackUntil = 0
   mediaSwitchPending = false
-  clearBackgroundResume()
-  backgroundResumeAttempts = 0
-  backgroundStableAt = 0
   clearPlaybackRetry()
   stopWatchdog()
   resetRecovery()
@@ -986,8 +923,6 @@ function checkSleep() {
   if (!sleep.until) return
   if (sleep.now >= sleep.until) {
     sleep.until = 0
-    clearBackgroundResume()
-    backgroundResumeAttempts = 0
     wantPlaying = false
     transientPlaybackUntil = 0
     mediaSwitchPending = false

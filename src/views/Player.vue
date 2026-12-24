@@ -484,6 +484,7 @@ to {
   inset: -40px;
   background-size: cover;
   background-position: center;
+  -webkit-filter: blur(60px);
   filter: blur(60px);
   opacity: 0.4;
   transform: scale(1.15);
@@ -621,6 +622,7 @@ to {
   overscroll-behavior: contain;
   text-align: center;
   scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 16%, #000 84%, transparent);
   mask-image: linear-gradient(180deg, transparent, #000 16%, #000 84%, transparent);
 }
 

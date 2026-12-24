@@ -15,7 +15,3 @@ export function nextSequentialIndex(index, length) {
 export function shouldResumeTransientPause({ wantPlaying, guardUntil, now }) {
   return Boolean(wantPlaying && guardUntil > now)
 }
-
-export function shouldHoldBackgroundPlayback({ hidden, wantPlaying, ended }) {
-  return Boolean(hidden && wantPlaying && !ended)
-}

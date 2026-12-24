@@ -588,6 +588,24 @@ html.keyboard-open .bottom-dock {
 .no-flex-gap .auto-cache-row > span > * + * { margin-top: 2px; }
 .no-flex-gap .scrub-indicator > * + * { margin-left: 10px; }
 
+.no-backdrop-filter .toast,
+.no-backdrop-filter .search-entry,
+.no-backdrop-filter .profile,
+.no-backdrop-filter .login-card,
+.no-backdrop-filter .qr-panel,
+.no-backdrop-filter .quality-sheet,
+.no-backdrop-filter .comment-sheet,
+.no-backdrop-filter .lyric-close {
+  background: var(--bg-soft) !important;
+}
+
+.search-entry input::-webkit-input-placeholder,
+.search-bar input::-webkit-input-placeholder,
+.login-input::-webkit-input-placeholder,
+.comment-input-row input::-webkit-input-placeholder {
+  color: var(--text-3);
+}
+
 @media (min-width: 760px) {
   .shell {
     max-width: 760px;
