@@ -1,7 +1,7 @@
 import { reactive } from 'vue'
-import { fixImg, parseLrc, toSong } from './utils'
-import { showToast } from './toast'
-import { CONFIG } from './config'
+import { fixImg, parseLrc, toSong } from './utils.js'
+import { showToast } from './toast.js'
+import { CONFIG } from './config.js'
 
 const BASE = CONFIG.apiBase
 

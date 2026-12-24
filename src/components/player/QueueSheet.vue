@@ -28,6 +28,7 @@ function cancelQueueDrag() {
   queueDrag = null
   dragIndex.value = -1
 }
+
 </script>
 
 <template>

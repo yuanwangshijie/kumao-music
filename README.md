@@ -94,7 +94,7 @@ docker run -d --name kumao-music -p 8080:8080 kumao-music
 
 推送 `main` 分支或 `v*` 标签时，`.github/workflows/build.yml` 会自动构建并推送镜像到 `ghcr.io/yuanwangshijie/kumao-music`，同时更新 `latest`。首次使用需在仓库 Settings → Actions → General 中允许 workflow 写入 Packages。
 
-每天 03:00 UTC 还会自动清理旧的 Actions 运行记录和 GHCR 镜像版本：Actions 只保留最新一条运行记录，镜像只保留最新版本（`latest` 受保护）。
+镜像构建完成后会保留 `latest` 和最近 5 个旧版本用于回滚，Actions 运行历史不再自动删除。
 
 ## 开发与检查
 

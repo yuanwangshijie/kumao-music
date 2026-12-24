@@ -2,6 +2,10 @@ export function canCacheSong({ hasToken, hash, cached, caching }) {
   return Boolean(hasToken && hash && !cached && !caching)
 }
 
+export function isCacheRequestStale({ generation, currentGeneration, hash, invalidatedHashes }) {
+  return generation !== currentGeneration || invalidatedHashes.has(hash)
+}
+
 export function selectEvictions({ items, totalSize, needed, maxBytes, keepHash }) {
   const evicted = []
   let remaining = totalSize

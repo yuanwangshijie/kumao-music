@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { canCacheSong, selectEvictions } from '../src/services/offlinePolicy.js'
+import { canCacheSong, isCacheRequestStale, selectEvictions } from '../src/services/offlinePolicy.js'
 import { playMedia } from '../src/services/mediaPlayback.js'
 import {
   nextSequentialIndex,
@@ -28,6 +28,22 @@ test('selectEvictions 优先淘汰最旧数据并保留当前歌曲', () => {
   assert.equal(result.remainingTotal, 100)
   const allKeep = selectEvictions({ items: [{ hash: 'only', size: 100 }], totalSize: 100, needed: 100, maxBytes: 150, keepHash: 'only' })
   assert.deepEqual(allKeep.evicted, [])
+})
+
+test('清空缓存或删除单曲后，进行中的缓存请求会被判定为过期', () => {
+  const invalidatedHashes = new Set(['removed'])
+  assert.equal(
+    isCacheRequestStale({ generation: 2, currentGeneration: 2, hash: 'removed', invalidatedHashes }),
+    true
+  )
+  assert.equal(
+    isCacheRequestStale({ generation: 1, currentGeneration: 2, hash: 'kept', invalidatedHashes }),
+    true
+  )
+  assert.equal(
+    isCacheRequestStale({ generation: 2, currentGeneration: 2, hash: 'kept', invalidatedHashes }),
+    false
+  )
 })
 
 test('恢复进度只应用于对应歌曲并优先使用本次请求', () => {

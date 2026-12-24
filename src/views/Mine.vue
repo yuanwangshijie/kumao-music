@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, auth, ensureDevice, logout } from '../api'
 import { dailyStatus, performClaimVip, performSignIn } from '../services/daily'
@@ -10,7 +10,7 @@ import { fixImg, fmtSize } from '../utils'
 
 defineOptions({ name: 'Mine' })
 import SongItem from '../components/SongItem.vue'
-import { clearHistory, clearQueue, getHistory, playList, player, toggle } from '../play'
+import { clearHistory, getHistory, playList, player, toggle } from '../play'
 import { themeModeLabel, themeState, toggleTheme } from '../theme'
 import { showToast } from '../toast'
 
@@ -53,9 +53,10 @@ function closeConfirm(ok) {
 const countdown = ref(0)
 let timer = null
 let cdTimer = null
+let userSeq = 0
+let playlistSeq = 0
 
 onMounted(async () => {
-  history.value = getHistory()
   initOffline()
   await ensureDevice()
   if (auth.token) {
@@ -69,15 +70,22 @@ onMounted(async () => {
   }
 })
 
+onActivated(() => {
+  history.value = getHistory()
+})
+
 onBeforeUnmount(() => {
   stopPolling()
   clearInterval(cdTimer)
 })
 
 async function loadUser() {
+  const seq = ++userSeq
+  const userId = auth.userid
   loadUserFailed.value = false
   try {
     const detail = await api.userDetail()
+    if (seq !== userSeq || auth.userid !== userId) return
     user.value = detail
     try {
       localStorage.setItem('kg_user', JSON.stringify(detail))
@@ -86,6 +94,7 @@ async function loadUser() {
     }
     loadMyPlaylists()
   } catch (error) {
+    if (seq !== userSeq || auth.userid !== userId) return
     if (error.code === 51002 || error.code === 20002) {
       logout()
       user.value = null
@@ -100,6 +109,8 @@ async function loadUser() {
 watch(
   () => auth.userid,
   (id) => {
+    userSeq += 1
+    playlistSeq += 1
     if (!id) {
       user.value = null
       likedPlaylist.value = null
@@ -115,8 +126,11 @@ watch(
 )
 
 async function loadMyPlaylists() {
+  const seq = ++playlistSeq
+  const userId = auth.userid
   try {
     const result = await getMyPlaylists()
+    if (seq !== playlistSeq || auth.userid !== userId) return
     likedPlaylist.value = result.liked
     myPlaylists.value = result.playlists
   } catch {
@@ -292,7 +306,6 @@ function clearAllHistory() {
 }
 
 function doLogout() {
-  clearQueue()
   logout()
   user.value = null
   likedPlaylist.value = null

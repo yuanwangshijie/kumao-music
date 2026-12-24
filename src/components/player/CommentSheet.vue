@@ -92,7 +92,9 @@ async function toggleReplies(comment) {
 
 async function submitComment() {
   const content = commentText.value.trim()
-  if (!content || commentSending.value || !player.current) return
+  const song = player.current
+  if (!content || commentSending.value || !song) return
+  const targetHash = song.hash
   if (!auth.token || !auth.userid) {
     showToast('请先登录')
     return
@@ -103,7 +105,11 @@ async function submitComment() {
   }
   commentSending.value = true
   try {
-    await api.sendComment(player.current, content)
+    await api.sendComment(song, content)
+    if (player.current?.hash !== targetHash) {
+      showToast('评论已发送')
+      return
+    }
     commentText.value = ''
     showToast('评论已发送')
     comments.value = []
@@ -120,6 +126,13 @@ watch(open, (value) => {
   if (value) startComments()
   else abortComments()
 })
+
+watch(
+  () => player.current?.hash,
+  (hash) => {
+    if (open.value && hash) startComments()
+  }
+)
 
 onUnmounted(abortComments)
 </script>

@@ -59,6 +59,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearTimeout(suggestTimer)
+  suggestSeq += 1
   abortSearch()
   abortSuggest()
 })
@@ -66,13 +67,13 @@ onBeforeUnmount(() => {
 watch(keyword, (value) => {
   clearTimeout(suggestTimer)
   abortSuggest()
+  const seq = ++suggestSeq
   const kw = value.trim()
   if (!kw) {
     suggestions.value = []
     return
   }
   suggestTimer = setTimeout(async () => {
-    const seq = ++suggestSeq
     const controller = new AbortController()
     suggestAbort = controller
     try {

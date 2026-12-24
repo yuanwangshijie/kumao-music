@@ -41,6 +41,13 @@ let dragging = false
 let dragDelta = 0
 let dragTimer = null
 
+watch(
+  () => Boolean(player.current),
+  (hasCurrent) => {
+    if (!hasCurrent) router.replace('/')
+  }
+)
+
 function onTouchStart(event) {
   if (event.touches.length !== 1) return
   const target = event.target

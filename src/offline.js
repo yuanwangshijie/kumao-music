@@ -2,7 +2,7 @@ import { reactive } from 'vue'
 import { api, auth, ensureDevice } from './api'
 import { showToast } from './toast'
 import { CONFIG, mediaProxyUrl } from './config'
-import { canCacheSong, selectEvictions } from './services/offlinePolicy.js'
+import { canCacheSong, isCacheRequestStale, selectEvictions } from './services/offlinePolicy.js'
 
 const DB_NAME = 'kugou-lite'
 const DB_VERSION = 2
@@ -23,6 +23,9 @@ let persistRequested = false
 let cachedSet = new Set()
 let cachingSet = new Set()
 const objectUrls = new Map()
+const cacheControllers = new Map()
+const invalidatedHashes = new Set()
+let cacheGeneration = 0
 
 function openDb() {
   if (dbPromise) return dbPromise
@@ -178,6 +181,10 @@ async function evictFor(needed, keepHash) {
 }
 
 export async function clearAllOffline() {
+  cacheGeneration += 1
+  invalidatedHashes.clear()
+  for (const controller of cacheControllers.values()) controller.abort()
+  cacheControllers.clear()
   const items = [...offlineState.items]
   for (const item of items) {
     await deleteRecord(item.hash)
@@ -187,13 +194,20 @@ export async function clearAllOffline() {
 }
 
 export async function cacheSong(song, options = {}) {
-  if (!canCacheSong({ hasToken: Boolean(auth.token), hash: song?.hash, cached: isCached(song.hash), caching: isCaching(song.hash) })) {
+  const hash = song?.hash
+  if (!hash || !canCacheSong({ hasToken: Boolean(auth.token), hash, cached: isCached(hash), caching: isCaching(hash) })) {
     if (!auth.token && !options.silent) showToast('请先登录后再缓存')
     return false
   }
   const { silent = false, url: presetUrl } = options
-  cachingSet.add(song.hash)
-  offlineState.caching = [...offlineState.caching, song.hash]
+  const generation = cacheGeneration
+  const isStale = () =>
+    isCacheRequestStale({ generation, currentGeneration: cacheGeneration, hash, invalidatedHashes })
+  invalidatedHashes.delete(hash)
+  const controller = new AbortController()
+  cacheControllers.set(hash, controller)
+  cachingSet.add(hash)
+  offlineState.caching = [...offlineState.caching, hash]
   if (!silent) showToast(`开始缓存：${song.name}`)
   try {
     if (navigator.storage?.persist && !persistRequested) {
@@ -202,9 +216,11 @@ export async function cacheSong(song, options = {}) {
     }
     await ensureDevice()
     const media = presetUrl || (await api.songUrl(song))
-    const res = await fetch(mediaProxyUrl(media))
+    if (isStale()) return false
+    const res = await fetch(mediaProxyUrl(media), { signal: controller.signal })
     if (!res.ok) throw new Error(`下载失败 (${res.status})`)
     const blob = await res.blob()
+    if (isStale()) return false
     if (!blob.size) throw new Error('下载内容为空')
     if (blob.size > MAX_BYTES) throw new Error('文件过大，超出本地缓存上限')
 
@@ -214,10 +230,12 @@ export async function cacheSong(song, options = {}) {
     } catch {
       // 歌词获取失败不影响离线播放
     }
+    if (isStale()) return false
 
     const plainSong = JSON.parse(JSON.stringify(song))
     const savedAt = Date.now()
     await evictFor(blob.size, song.hash)
+    if (isStale()) return false
     await putRecord({
       hash: song.hash,
       song: plainSong,
@@ -226,6 +244,10 @@ export async function cacheSong(song, options = {}) {
       size: blob.size,
       savedAt,
     })
+    if (isStale()) {
+      await deleteRecord(hash)
+      return false
+    }
     setItems([
       { hash: song.hash, song: plainSong, size: blob.size, savedAt },
       ...offlineState.items.filter((item) => item.hash !== song.hash),
@@ -236,8 +258,9 @@ export async function cacheSong(song, options = {}) {
     if (!silent) showToast(`缓存失败：${error.message}`)
     return false
   } finally {
-    cachingSet.delete(song.hash)
-    offlineState.caching = offlineState.caching.filter((hash) => hash !== song.hash)
+    if (cacheControllers.get(hash) === controller) cacheControllers.delete(hash)
+    cachingSet.delete(hash)
+    offlineState.caching = offlineState.caching.filter((item) => item !== hash)
   }
 }
 
@@ -256,6 +279,7 @@ export async function cacheList(songs) {
     showToast('所选歌曲已全部缓存')
     return
   }
+  const batchGeneration = cacheGeneration
   offlineState.batch = { total: targets.length, done: 0 }
   let cursor = 0
   let done = 0
@@ -275,10 +299,18 @@ export async function cacheList(songs) {
   const workers = Math.min(CONFIG.offlineConcurrency, targets.length)
   await Promise.all(Array.from({ length: workers }, () => worker()))
   offlineState.batch = null
+  if (batchGeneration !== cacheGeneration) {
+    showToast('批量缓存已取消')
+    return
+  }
   showToast(`缓存完成：成功 ${ok} 首${fail ? `，失败 ${fail} 首` : ''}`)
 }
 
 export async function removeOffline(hash) {
+  invalidatedHashes.add(hash)
+  const controller = cacheControllers.get(hash)
+  if (controller) controller.abort()
+  cacheControllers.delete(hash)
   await deleteRecord(hash)
   revokeUrl(hash)
   setItems(offlineState.items.filter((item) => item.hash !== hash))

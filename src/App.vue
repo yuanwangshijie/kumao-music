@@ -5,6 +5,7 @@ import TabBar from './components/TabBar.vue'
 import { auth } from './api'
 import { autoDaily } from './services/daily'
 import { loadLikes } from './likes'
+import { clearQueue } from './play'
 import { showToast, toastState } from './toast'
 
 const route = useRoute()
@@ -26,11 +27,12 @@ onMounted(() => {
 })
 watch(
   () => auth.token,
-  (token) => {
+  (token, previousToken) => {
     if (token) {
       runDaily()
       loadLikes()
     } else {
+      if (previousToken) clearQueue()
       loadLikes()
     }
   }
