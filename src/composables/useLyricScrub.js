@@ -14,7 +14,16 @@ export function useLyricScrub(lyricBox) {
     const el = box.querySelector(`[data-index="${index}"]`)
     if (!el) return
     const top = el.offsetTop - box.clientHeight / 2 + el.offsetHeight / 2
-    box.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' })
+    const targetTop = Math.max(0, top)
+    try {
+      if (typeof box.scrollTo === 'function' && 'scrollBehavior' in document.documentElement.style) {
+        box.scrollTo({ top: targetTop, behavior: smooth ? 'smooth' : 'auto' })
+      } else {
+        box.scrollTop = targetTop
+      }
+    } catch {
+      box.scrollTop = targetTop
+    }
   }
 
   function scheduleScrollLyric(index, smooth = true) {
@@ -99,18 +108,22 @@ export function useLyricScrub(lyricBox) {
     }, 400)
   }
 
-  function onLyricPointerDown(event) {
-    if (!fullLyric.value) return
-    if (event.pointerType === 'mouse' && event.button !== 0) return
-    if (lyricPointer) return
-    if (!player.duration) return
+  function startLyricScrub(id, clientY) {
+    if (lyricPointer || !player.duration) return false
     clearScrubTimer()
     lyricPointer = {
-      id: event.pointerId,
-      startY: event.clientY,
+      id,
+      startY: clientY,
       base: scrubPending.value ? scrubTime.value : player.currentTime || 0,
       moved: false,
     }
+    return true
+  }
+
+  function onLyricPointerDown(event) {
+    if (!fullLyric.value) return
+    if (event.pointerType === 'mouse' && event.button !== 0) return
+    if (!startLyricScrub(event.pointerId, event.clientY)) return
     try {
       event.currentTarget.setPointerCapture?.(event.pointerId)
     } catch {
@@ -118,13 +131,13 @@ export function useLyricScrub(lyricBox) {
     }
   }
 
-  function onLyricPointerMove(event) {
-    if (!lyricPointer || event.pointerId !== lyricPointer.id) return
-    const dy = event.clientY - lyricPointer.startY
+  function moveLyricScrub(id, clientY, event) {
+    if (!lyricPointer || id !== lyricPointer.id) return
+    const dy = clientY - lyricPointer.startY
     if (!lyricPointer.moved) {
       if (Math.abs(dy) < SCRUB_THRESHOLD_PX) return
       lyricPointer.moved = true
-      lyricPointer.startY = event.clientY
+      lyricPointer.startY = clientY
       scrubbing.value = true
       scrubTime.value = Math.max(0, Math.min(player.duration || 0, lyricPointer.base))
     }
@@ -132,18 +145,22 @@ export function useLyricScrub(lyricBox) {
     const duration = player.duration || 0
     scrubTime.value = Math.max(
       0,
-      Math.min(duration, lyricPointer.base - (event.clientY - lyricPointer.startY) * SCRUB_SECONDS_PER_PX)
+      Math.min(duration, lyricPointer.base - (clientY - lyricPointer.startY) * SCRUB_SECONDS_PER_PX)
     )
   }
 
-  function finishLyricPointer(event) {
-    if (!lyricPointer || (event && event.pointerId !== lyricPointer.id)) return
+  function onLyricPointerMove(event) {
+    moveLyricScrub(event.pointerId, event.clientY, event)
+  }
+
+  function finishLyricScrub(id, currentTarget) {
+    if (!lyricPointer || (id !== undefined && id !== lyricPointer.id)) return
     const moved = lyricPointer.moved
     const pointerId = lyricPointer.id
     lyricPointer = null
-    if (event?.currentTarget) {
+    if (currentTarget) {
       try {
-        event.currentTarget.releasePointerCapture?.(pointerId)
+        currentTarget.releasePointerCapture?.(pointerId)
       } catch {
         // 指针捕获可能已被浏览器释放
       }
@@ -153,6 +170,35 @@ export function useLyricScrub(lyricBox) {
     scrubPending.value = true
     markDragEnded()
     scheduleScrubTimeout()
+  }
+
+  function finishLyricPointer(event) {
+    finishLyricScrub(event?.pointerId, event?.currentTarget)
+  }
+
+  function findTouch(touchList, id) {
+    for (let i = 0; i < touchList.length; i += 1) {
+      if (touchList[i].identifier === id) return touchList[i]
+    }
+    return null
+  }
+
+  function onLyricTouchStart(event) {
+    if ('PointerEvent' in window || !fullLyric.value || event.touches.length !== 1) return
+    const touch = event.touches[0]
+    startLyricScrub(touch.identifier, touch.clientY)
+  }
+
+  function onLyricTouchMove(event) {
+    if ('PointerEvent' in window || !lyricPointer) return
+    const touch = findTouch(event.touches, lyricPointer.id)
+    if (touch) moveLyricScrub(touch.identifier, touch.clientY, event)
+  }
+
+  function finishLyricTouch(event) {
+    if ('PointerEvent' in window || !lyricPointer) return
+    const touch = findTouch(event.changedTouches, lyricPointer.id)
+    if (touch) finishLyricScrub(touch.identifier, event.currentTarget)
   }
 
   function cancelScrub() {
@@ -366,6 +412,9 @@ export function useLyricScrub(lyricBox) {
     onLyricPointerDown,
     onLyricPointerMove,
     finishLyricPointer,
+    onLyricTouchStart,
+    onLyricTouchMove,
+    finishLyricTouch,
     confirmScrub,
   }
 }

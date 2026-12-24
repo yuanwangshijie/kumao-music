@@ -5,11 +5,16 @@ import { showToast } from './toast'
 import { fixImg } from './utils'
 import { CONFIG, mediaProxyUrl } from './config'
 import { buildShuffleOrder, nextCycleOrder } from './services/playOrder.js'
+import { playMedia } from './services/mediaPlayback.js'
 import { nextSequentialIndex, resolveResumeTime } from './services/playbackSession.js'
 import { evaluatePlaybackHealth } from './services/playbackWatchdog.js'
 
 const audio = new Audio()
 audio.preload = 'auto'
+
+function playAudio(onError) {
+  playMedia(audio, onError)
+}
 
 export const player = reactive({
   queue: [],
@@ -196,7 +201,7 @@ function checkPlaybackHealth() {
   if (state === 'ok' || state === 'wait') return
   if (state === 'resume') {
     lastProgressAt = now
-    audio.play().catch(() => {})
+    playAudio()
     return
   }
   handlePlaybackStall()
@@ -235,7 +240,7 @@ if (typeof document !== 'undefined') {
     if (document.hidden || !player.playing) return
     setTimeout(() => {
       if (player.playing && audio.paused && !player.loading) {
-        audio.play().catch(() => recoverPlayback())
+        playAudio(() => recoverPlayback())
       }
       checkPlaybackHealth()
     }, 800)
@@ -258,8 +263,10 @@ audio.addEventListener('play', () => {
   if (isMediaSessionSupported()) navigator.mediaSession.playbackState = 'playing'
 })
 audio.addEventListener('playing', () => {
+  player.playing = true
   markProgress()
   startWatchdog()
+  if (isMediaSessionSupported()) navigator.mediaSession.playbackState = 'playing'
 })
 audio.addEventListener('seeked', () => {
   markProgress()
@@ -270,6 +277,7 @@ audio.addEventListener('error', () => {
   handlePlaybackStall()
 })
 audio.addEventListener('pause', () => {
+  if (!audio.paused) return
   player.playing = false
   stopWatchdog()
   if (isMediaSessionSupported()) navigator.mediaSession.playbackState = 'paused'
@@ -295,7 +303,7 @@ audio.addEventListener('ended', () => {
   stopWatchdog()
   if (player.mode === 'single') {
     audio.currentTime = 0
-    audio.play().catch(() => {})
+    playAudio()
   } else {
     next()
   }
@@ -369,7 +377,7 @@ let lastPositionUpdate = 0
 
 if (isMediaSessionSupported()) {
   bindAction('play', () => {
-    if (audio.paused) audio.play().catch(() => {})
+    if (audio.paused) playAudio()
   })
   bindAction('pause', () => audio.pause())
   bindAction('previoustrack', () => prev())
@@ -478,16 +486,14 @@ async function load(index, autoplay = true, resume = null) {
     }
     const target = resolveResumeTime(song.hash, resume, savedResume)
     if (target > 0) {
-      audio.addEventListener(
-        'loadedmetadata',
-        () => {
-          audio.currentTime = target
-        },
-        { once: true }
-      )
+      const restorePosition = () => {
+        audio.removeEventListener('loadedmetadata', restorePosition)
+        audio.currentTime = target
+      }
+      audio.addEventListener('loadedmetadata', restorePosition)
     }
     if (autoplay) {
-      audio.play().catch((error) => {
+      playAudio((error) => {
         if (error?.name === 'NotAllowedError') showToast('点击播放按钮开始播放')
       })
     }
@@ -550,7 +556,7 @@ export function toggle() {
     load(player.index, true)
     return
   }
-  if (audio.paused) audio.play().catch(() => {})
+  if (audio.paused) playAudio()
   else audio.pause()
 }
 

@@ -265,6 +265,7 @@ onMounted(async () => {
 .discover-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-gap: 12px;
   gap: 12px;
 }
 
@@ -292,6 +293,13 @@ onMounted(async () => {
   justify-content: center;
   color: var(--text-3);
   font-size: 28px;
+}
+
+@supports not (aspect-ratio: 1 / 1) {
+  .grid-cover {
+    height: calc((100vw - 76px) / 2);
+    max-height: 222px;
+  }
 }
 
 .grid-name {

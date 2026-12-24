@@ -31,6 +31,9 @@ const {
   onLyricPointerDown,
   onLyricPointerMove,
   finishLyricPointer,
+  onLyricTouchStart,
+  onLyricTouchMove,
+  finishLyricTouch,
   confirmScrub,
 } = useLyricScrub(lyricBox)
 let dragStart = null
@@ -237,6 +240,10 @@ const commentsOpen = ref(false)
         @pointermove="onLyricPointerMove"
         @pointerup="finishLyricPointer"
         @pointercancel="finishLyricPointer"
+        @touchstart="onLyricTouchStart"
+        @touchmove="onLyricTouchMove"
+        @touchend="finishLyricTouch"
+        @touchcancel="finishLyricTouch"
       >
         <div v-if="fullLyric && player.lyric.length" class="lyric-spacer" aria-hidden="true"></div>
         <p v-if="!player.lyric.length" class="lyric-empty">暂无歌词</p>

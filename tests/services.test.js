@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { canCacheSong, selectEvictions } from '../src/services/offlinePolicy.js'
+import { playMedia } from '../src/services/mediaPlayback.js'
 import { nextSequentialIndex, resolveResumeTime } from '../src/services/playbackSession.js'
 import { nextThemeMode, resolveTheme, themeModeLabel } from '../src/services/themeMode.js'
 
@@ -39,6 +40,26 @@ test('播放失败后的顺序回退会跳过失败歌曲并正确循环', () =>
   assert.equal(nextSequentialIndex(2, 3), 0)
   assert.equal(nextSequentialIndex(-1, 3), 0)
   assert.equal(nextSequentialIndex(0, 0), -1)
+})
+
+test('旧浏览器 play() 返回 undefined 或直接抛错时不中断后续流程', async () => {
+  let error
+  assert.doesNotThrow(() => playMedia({ play: () => undefined }, (value) => (error = value)))
+  assert.equal(error, undefined)
+
+  const syncError = new Error('play failed')
+  assert.doesNotThrow(() => playMedia({ play: () => { throw syncError } }, (value) => (error = value)))
+  assert.equal(error, syncError)
+
+  const rejected = new Error('not allowed')
+  error = undefined
+  await new Promise((resolve) => {
+    playMedia({ play: () => Promise.reject(rejected) }, (value) => {
+      error = value
+      resolve()
+    })
+  })
+  assert.equal(error, rejected)
 })
 
 test('主题模式循环与解析', () => {

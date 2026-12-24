@@ -152,6 +152,7 @@
   flex-direction: column;
   width: 100%;
   max-width: 520px;
+  max-height: 72vh;
   max-height: 72dvh;
   background: var(--glass-bg);
   -webkit-backdrop-filter: var(--glass-blur);
