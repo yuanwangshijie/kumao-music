@@ -252,7 +252,6 @@ const commentsOpen = ref(false)
         @touchend="finishLyricTouch"
         @touchcancel="finishLyricTouch"
       >
-        <div v-if="fullLyric && player.lyric.length" class="lyric-spacer" aria-hidden="true"></div>
         <p v-if="!player.lyric.length" class="lyric-empty">暂无歌词</p>
         <p
           v-for="(line, i) in player.lyric"
@@ -264,7 +263,6 @@ const commentsOpen = ref(false)
         >
           {{ line.text }}
         </p>
-        <div v-if="fullLyric && player.lyric.length" class="lyric-spacer" aria-hidden="true"></div>
       </div>
 
       <div v-if="fullLyric && scrubVisible" class="scrub-indicator">
@@ -284,9 +282,18 @@ const commentsOpen = ref(false)
       </div>
     </div>
 
-    <p v-if="fullLyric" class="lyric-full-hint">上下拖动歌词定位，点右侧按钮播放；点空白处或右上角关闭</p>
+    <button
+      v-if="fullLyric"
+      class="lyric-close lyric-close-left"
+      aria-label="退出全屏歌词"
+      @click="setFullLyric(false)"
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M6 6l12 12M18 6L6 18" stroke-linecap="round" />
+      </svg>
+    </button>
 
-    <button v-if="fullLyric" class="lyric-close" aria-label="退出全屏歌词" @click="setFullLyric(false)">
+    <button v-if="fullLyric" class="lyric-close lyric-close-right" aria-label="退出全屏歌词" @click="setFullLyric(false)">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M6 6l12 12M18 6L6 18" stroke-linecap="round" />
       </svg>
@@ -631,7 +638,8 @@ to {
 }
 
 .player.lyric-full {
-  padding-bottom: calc(12px + var(--safe-bottom));
+  padding: calc(8px + var(--safe-top)) calc(16px + var(--safe-right))
+    calc(8px + var(--safe-bottom)) calc(16px + var(--safe-left));
 }
 
 .player.lyric-full .player-top,
@@ -641,14 +649,13 @@ to {
 .player.lyric-full .song-sub,
 .player.lyric-full .progress-wrap,
 .player.lyric-full .controls,
+.player.lyric-full .bottom-row,
 .player.lyric-full .bottom-actions {
   display: none;
 }
 
 .player.lyric-full .lyrics-wrap {
-  margin-top: calc(16px + var(--safe-top));
-  margin-left: var(--safe-left);
-  margin-right: var(--safe-right);
+  margin: 0;
 }
 
 .player.lyric-full .lyrics {
@@ -656,11 +663,6 @@ to {
   mask-image: none;
   -webkit-mask-image: none;
   touch-action: none;
-}
-
-.lyric-spacer {
-  height: calc(var(--app-height, 100vh) * 0.5 - 60px);
-  pointer-events: none;
 }
 
 .player.lyric-full .lyric-line {
@@ -676,16 +678,6 @@ to {
 .player.lyric-full .lyric-empty {
   margin-top: calc(var(--app-height, 100vh) * 0.36);
   font-size: 15px;
-  pointer-events: none;
-}
-
-.lyric-full-hint {
-  position: relative;
-  z-index: 1;
-  margin: 6px 0 0;
-  text-align: center;
-  color: var(--text-3);
-  font-size: 11px;
   pointer-events: none;
 }
 
@@ -750,7 +742,6 @@ to {
 .lyric-close {
   position: absolute;
   top: calc(12px + var(--safe-top));
-  right: calc(14px + var(--safe-right));
   z-index: 5;
   display: flex;
   align-items: center;
@@ -762,6 +753,14 @@ to {
   border: 1px solid var(--glass-border);
   color: var(--text);
   backdrop-filter: blur(8px);
+}
+
+.lyric-close-left {
+  left: calc(12px + var(--safe-left));
+}
+
+.lyric-close-right {
+  right: calc(14px + var(--safe-right));
 }
 
 .lyric-line {
@@ -917,23 +916,14 @@ to {
 }
 
 @media (max-height: 520px) {
-  .player.lyric-full .lyrics-wrap {
-    margin-top: calc(8px + var(--safe-top));
-  }
-
-.player.lyric-full .lyric-line {
+  .player.lyric-full .lyric-line {
     padding: 5px 4px;
     font-size: 16px;
   }
 
-.player.lyric-full .lyric-line.active,
+  .player.lyric-full .lyric-line.active,
   .player.lyric-full .lyric-line.preview {
     font-size: 18px;
   }
-
-.lyric-full-hint {
-    display: none;
-  }
-
 }
 </style>
