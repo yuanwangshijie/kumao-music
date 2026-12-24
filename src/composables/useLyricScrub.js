@@ -37,9 +37,13 @@ export function useLyricScrub(lyricBox) {
   }
 
   async function scrollActiveLyric() {
-    if (activeLyricIndex.value < 0 || !lyricBox.value) return
+    if (!lyricBox.value) return
     await nextTick()
-    if (activeLyricIndex.value < 0 || scrubbing.value) return
+    if (scrubbing.value) return
+    if (activeLyricIndex.value < 0) {
+      lyricBox.value.scrollTop = 0
+      return
+    }
     scheduleScrollLyric(activeLyricIndex.value, true)
   }
 
@@ -84,8 +88,7 @@ export function useLyricScrub(lyricBox) {
   const scrubLabel = computed(() => fmtDuration((scrubTime.value || 0) * 1000))
 
   watch(activeLyricIndex, (index) => {
-    if (index < 0) return
-    if (scrubbing.value) scheduleScrollLyric(index, false)
+    if (scrubbing.value && index >= 0) scheduleScrollLyric(index, false)
     else scrollActiveLyric()
   })
 

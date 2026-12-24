@@ -252,6 +252,7 @@ const commentsOpen = ref(false)
         @touchend="finishLyricTouch"
         @touchcancel="finishLyricTouch"
       >
+        <div v-if="fullLyric && player.lyric.length" class="lyric-spacer" aria-hidden="true"></div>
         <p v-if="!player.lyric.length" class="lyric-empty">暂无歌词</p>
         <p
           v-for="(line, i) in player.lyric"
@@ -263,6 +264,7 @@ const commentsOpen = ref(false)
         >
           {{ line.text }}
         </p>
+        <div v-if="fullLyric && player.lyric.length" class="lyric-spacer" aria-hidden="true"></div>
       </div>
 
       <div v-if="fullLyric && scrubVisible" class="scrub-indicator">
@@ -663,6 +665,11 @@ to {
   mask-image: none;
   -webkit-mask-image: none;
   touch-action: none;
+}
+
+.lyric-spacer {
+  height: calc((var(--app-height, 100vh) - 16px - var(--safe-top) - var(--safe-bottom)) / 2 - 22px);
+  pointer-events: none;
 }
 
 .player.lyric-full .lyric-line {
