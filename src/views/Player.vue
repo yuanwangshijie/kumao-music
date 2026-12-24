@@ -286,7 +286,7 @@ const commentsOpen = ref(false)
 
     <button
       v-if="fullLyric"
-      class="lyric-close lyric-close-left"
+      class="icon-btn lyric-close"
       aria-label="退出全屏歌词"
       @click="setFullLyric(false)"
     >
@@ -742,22 +742,9 @@ to {
 
 .lyric-close {
   position: absolute;
-  top: calc(12px + var(--safe-top));
+  top: calc(14px + var(--safe-top));
+  left: calc(22px + var(--safe-left));
   z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  color: var(--text);
-  backdrop-filter: blur(8px);
-}
-
-.lyric-close-left {
-  left: calc(12px + var(--safe-left));
 }
 
 .lyric-line {

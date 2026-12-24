@@ -599,8 +599,7 @@ html.keyboard-open .bottom-dock {
 .no-backdrop-filter .login-card,
 .no-backdrop-filter .qr-panel,
 .no-backdrop-filter .quality-sheet,
-.no-backdrop-filter .comment-sheet,
-.no-backdrop-filter .lyric-close {
+.no-backdrop-filter .comment-sheet {
   background: var(--bg-soft) !important;
 }
 
