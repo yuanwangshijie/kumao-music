@@ -22,9 +22,19 @@ export function getMyPlaylists() {
   const userId = auth.userid
   if (playlistsRequest?.userId === userId) return playlistsRequest.promise
   const entry = { userId, promise: null }
-  entry.promise = api.myPlaylists().finally(() => {
+  const clearEntry = () => {
     if (playlistsRequest === entry) playlistsRequest = null
-  })
+  }
+  entry.promise = api.myPlaylists().then(
+    (value) => {
+      clearEntry()
+      return value
+    },
+    (error) => {
+      clearEntry()
+      throw error
+    }
+  )
   playlistsRequest = entry
   return entry.promise
 }
@@ -58,7 +68,8 @@ export async function loadLikes() {
       if (!isCurrentUser(userId)) return
       likeState.listid = liked.listid || ''
       likeState.hashes = new Set(songs.map((song) => song.hash))
-      likeState.fileids = Object.fromEntries(songs.map((song) => [song.hash, song.fileid || 0]))
+      likeState.fileids = {}
+      for (const song of songs) likeState.fileids[song.hash] = song.fileid || 0
     } catch {
       // 离线或请求失败时保留现有状态
     } finally {

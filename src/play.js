@@ -248,9 +248,11 @@ function recoverPlayback() {
   recovering = true
   const target = Number.isFinite(audio.currentTime) ? audio.currentTime : player.currentTime || 0
   const song = player.current
-  load(player.index, true, { hash: song.hash, time: target }).finally(() => {
+  const request = load(player.index, true, { hash: song.hash, time: target })
+  const done = () => {
     recovering = false
-  })
+  }
+  request.then(done, done)
 }
 
 function handlePlaybackStall() {

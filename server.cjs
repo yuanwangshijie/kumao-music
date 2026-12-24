@@ -1,19 +1,20 @@
 const { COMMENT_CODE, COMMENT_APPID, COMMENT_CLIENTVER, COMMENT_SALT } = require('./server/constants.cjs')
 
 // 上游接口对 userid 类型敏感，把 Authorization 解析出的 userid 统一转成数字
+const utilModulePath = require.resolve('kugoumusicapi/util/util.js')
+const utilModule = require(utilModulePath)
+const parseCookie = utilModule.cookieToJson
+const cookieToJson = (cookie) => {
+  const data = parseCookie(cookie)
+  if (data.userid !== undefined) data.userid = Number(data.userid) || 0
+  if (!data.uuid && data.KUGOU_API_GUID) data.uuid = data.KUGOU_API_GUID
+  return data
+}
+require.cache[utilModulePath].exports = { ...utilModule, cookieToJson }
+
 const utilPath = require.resolve('kugoumusicapi/util/index.js')
 const util = require(utilPath)
-const parseCookie = util.cookieToJson
-
-require.cache[utilPath].exports = {
-  ...util,
-  cookieToJson: (cookie) => {
-    const data = parseCookie(cookie)
-    if (data.userid !== undefined) data.userid = Number(data.userid) || 0
-    if (!data.uuid && data.KUGOU_API_GUID) data.uuid = data.KUGOU_API_GUID
-    return data
-  },
-}
+require.cache[utilPath].exports = { ...util, cookieToJson }
 
 // 评论列表接口需要额外带 hash/childrenid，官方模块只传了 mixsongid
 const commentPath = require.resolve('kugoumusicapi/module/comment_music.js')

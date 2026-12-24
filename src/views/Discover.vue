@@ -73,10 +73,15 @@ function openList(type, item) {
 
 onMounted(async () => {
   await ensureDevice()
-  const [songsResult, ranksResult, playlistsResult] = await Promise.allSettled([
-    api.newSongs(10),
-    api.ranks(),
-    api.topPlaylists(8),
+  const settle = (promise) =>
+    promise.then(
+      (value) => ({ status: 'fulfilled', value }),
+      (reason) => ({ status: 'rejected', reason })
+    )
+  const [songsResult, ranksResult, playlistsResult] = await Promise.all([
+    settle(api.newSongs(10)),
+    settle(api.ranks()),
+    settle(api.topPlaylists(8)),
   ])
   const results = [
     ['新歌速递', songsResult, (v) => (newSongs.value = v)],

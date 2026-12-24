@@ -113,7 +113,10 @@ export function parseLrc(text) {
   if (!text) return []
   const lines = []
   for (const line of text.split('\n')) {
-    const tags = [...line.matchAll(/\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g)]
+    const tags = []
+    const matcher = /\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g
+    let match
+    while ((match = matcher.exec(line))) tags.push(match)
     if (!tags.length) continue
     const content = line.replace(/\[[^\]]*\]/g, '').trim()
     if (!content) continue

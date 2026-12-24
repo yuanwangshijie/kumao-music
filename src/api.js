@@ -196,17 +196,20 @@ let devicePromise = null
 export async function ensureDevice() {
   if (dfid) return
   if (!devicePromise) {
-    devicePromise = request('/register/dev')
-      .then((json) => {
+    const clearDevice = () => {
+      devicePromise = null
+    }
+    devicePromise = request('/register/dev').then(
+      (json) => {
         dfid = json?.data?.dfid || ''
         if (dfid) localStorage.setItem('kg_dfid', dfid)
-      })
-      .catch(() => {
+        clearDevice()
+      },
+      () => {
         // 设备注册失败不阻塞匿名浏览
-      })
-      .finally(() => {
-        devicePromise = null
-      })
+        clearDevice()
+      }
+    )
   }
   return devicePromise
 }
