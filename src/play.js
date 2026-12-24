@@ -55,10 +55,11 @@ const STALL_CHECK_INTERVAL = 2500
 const STALL_THRESHOLD = 6000
 const MAX_RECOVER_ATTEMPTS = 2
 const TRANSIENT_PLAYBACK_GUARD = 3000
-const MAX_BACKGROUND_RESUME_ATTEMPTS = 5
+const MAX_BACKGROUND_RESUME_ATTEMPTS = 1
 let watchdogTimer = null
 let backgroundResumeAttempts = 0
 let backgroundStableAt = 0
+let backgroundResumeTimer = null
 let lastProgressAt = Date.now()
 let lastProgressTime = -1
 let recoverAttempts = 0
@@ -80,6 +81,12 @@ function clearPlaybackRetry() {
   if (!retryPlaybackListener) return
   audio.removeEventListener('canplay', retryPlaybackListener)
   retryPlaybackListener = null
+}
+
+function clearBackgroundResume() {
+  if (!backgroundResumeTimer) return
+  clearTimeout(backgroundResumeTimer)
+  backgroundResumeTimer = null
 }
 
 function armPlaybackRetry(token) {
@@ -265,6 +272,8 @@ function handlePlaybackStall() {
   }
   if (recoverAttempts >= MAX_RECOVER_ATTEMPTS) {
     stopWatchdog()
+    clearBackgroundResume()
+    backgroundResumeAttempts = 0
     wantPlaying = false
     transientPlaybackUntil = 0
     mediaSwitchPending = false
@@ -281,10 +290,12 @@ function handlePlaybackStall() {
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+      clearBackgroundResume()
       backgroundResumeAttempts = 0
       backgroundStableAt = wantPlaying ? Date.now() : 0
       return
     }
+    clearBackgroundResume()
     backgroundResumeAttempts = 0
     backgroundStableAt = 0
     if (!wantPlaying) return
@@ -359,7 +370,19 @@ audio.addEventListener('pause', () => {
           // 部分旧浏览器不允许写入媒体状态
         }
       }
-      playAudio()
+      clearBackgroundResume()
+      backgroundResumeTimer = setTimeout(() => {
+        backgroundResumeTimer = null
+        if (
+          typeof document !== 'undefined' &&
+          document.hidden &&
+          wantPlaying &&
+          audio.paused &&
+          !audio.ended
+        ) {
+          playAudio()
+        }
+      }, 500)
     }
     return
   }
@@ -490,6 +513,8 @@ if (isMediaSessionSupported()) {
   })
   bindAction('pause', () => {
     if (isTransientPause()) return
+    clearBackgroundResume()
+    backgroundResumeAttempts = 0
     wantPlaying = false
     transientPlaybackUntil = 0
     mediaSwitchPending = false
@@ -498,6 +523,8 @@ if (isMediaSessionSupported()) {
   bindAction('previoustrack', () => runMediaTrackAction('previous', prev))
   bindAction('nexttrack', () => runMediaTrackAction('next', next))
   bindAction('stop', () => {
+    clearBackgroundResume()
+    backgroundResumeAttempts = 0
     wantPlaying = false
     transientPlaybackUntil = 0
     mediaSwitchPending = false
@@ -712,6 +739,8 @@ export function toggle() {
     transientPlaybackUntil = 0
     playAudio()
   } else {
+    clearBackgroundResume()
+    backgroundResumeAttempts = 0
     wantPlaying = false
     transientPlaybackUntil = 0
     mediaSwitchPending = false
@@ -872,6 +901,7 @@ function stopPlayback() {
   wantPlaying = false
   transientPlaybackUntil = 0
   mediaSwitchPending = false
+  clearBackgroundResume()
   backgroundResumeAttempts = 0
   backgroundStableAt = 0
   clearPlaybackRetry()
@@ -956,6 +986,8 @@ function checkSleep() {
   if (!sleep.until) return
   if (sleep.now >= sleep.until) {
     sleep.until = 0
+    clearBackgroundResume()
+    backgroundResumeAttempts = 0
     wantPlaying = false
     transientPlaybackUntil = 0
     mediaSwitchPending = false

@@ -109,7 +109,7 @@ npm run check   # 服务端语法检查 + 单元测试 + 生产构建
 
 - `VITE_API_BASE` / `VITE_MEDIA_BASE`：前端请求的 API 与媒体代理基础路径，默认同源 `/api`、`/media`
 - `API_PROXY_TARGET` / `MEDIA_PROXY_TARGET`：vite 开发代理目标
-- `MEDIA_HOST` / `MEDIA_PORT` / `MEDIA_MAX_ACTIVE` / `MEDIA_MAX_BYTES`：服务端媒体代理配置
+- `MEDIA_HOST` / `MEDIA_PORT` / `MEDIA_MAX_ACTIVE` / `MEDIA_MAX_BYTES` / `MEDIA_IDLE_TIMEOUT` / `UPSTREAM_TIMEOUT`：服务端媒体代理配置
 
 ## 说明
 

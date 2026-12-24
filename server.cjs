@@ -166,8 +166,8 @@ const https = require('node:https')
 
 const MEDIA_PORT = Number(process.env.MEDIA_PORT || 3001)
 const MEDIA_HOST = process.env.MEDIA_HOST || '127.0.0.1'
-const UPSTREAM_TIMEOUT = 15000
-const MEDIA_IDLE_TIMEOUT = Number(process.env.MEDIA_IDLE_TIMEOUT || 12000)
+const UPSTREAM_TIMEOUT = Number(process.env.UPSTREAM_TIMEOUT || 60000)
+const MEDIA_IDLE_TIMEOUT = Number(process.env.MEDIA_IDLE_TIMEOUT || 60000)
 const MAX_ACTIVE_MEDIA = Number(process.env.MEDIA_MAX_ACTIVE || 16)
 const MAX_MEDIA_BYTES = Number(process.env.MEDIA_MAX_BYTES || 200 * 1024 * 1024)
 let activeMedia = 0
