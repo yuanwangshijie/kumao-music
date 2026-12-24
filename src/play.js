@@ -303,6 +303,7 @@ audio.addEventListener('play', () => {
 })
 audio.addEventListener('playing', () => {
   wantPlaying = true
+  recoverAttempts = 0
   player.playing = true
   markProgress()
   startWatchdog()
