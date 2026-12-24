@@ -270,14 +270,20 @@ onMounted(async () => {
 }
 
 .discover-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-gap: 12px;
-  gap: 12px;
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 2px 0 4px;
+  scrollbar-width: none;
+}
+
+.discover-grid::-webkit-scrollbar {
+  display: none;
 }
 
 .grid-card {
-  padding: 8px;
+  flex: 0 0 132px;
+  padding: 6px;
   border-radius: var(--radius);
   background: var(--card);
 }
@@ -288,7 +294,7 @@ onMounted(async () => {
 
 .grid-cover {
   width: 100%;
-  aspect-ratio: 1;
+  height: 120px;
   border-radius: 12px;
   object-fit: cover;
   background: var(--card-2);
@@ -302,16 +308,17 @@ onMounted(async () => {
   font-size: 28px;
 }
 
-@supports not (aspect-ratio: 1 / 1) {
-  .grid-cover {
-    height: calc((100vw - 76px) / 2);
-    max-height: 222px;
-  }
-}
-
 @media (min-width: 760px) {
   .discover-grid {
+    display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    overflow: visible;
+    padding: 0;
+  }
+
+  .grid-card {
+    padding: 8px;
   }
 
   .grid-cover {

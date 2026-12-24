@@ -322,7 +322,10 @@ export const api = {
 
   homeDiscover: (pagesize = 4) =>
     request('/home/discover', { method: 'POST', body: { pagesize } }).then((j) =>
-      (j.data?.items || []).map((item) => toSong(item.song_info)).filter((s) => s.hash)
+      (j.data?.items || [])
+        .map((item) => toSong(item.song_info))
+        .filter((s) => s.hash)
+        .slice(0, pagesize)
     ),
 
   newSongs: (pagesize = 12) =>
