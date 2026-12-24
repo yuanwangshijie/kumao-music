@@ -20,14 +20,40 @@ export function fmtDuration(ms) {
   return `${m}:${s}`
 }
 
+function normalizeDuration(value) {
+  const duration = Number(value)
+  if (!Number.isFinite(duration) || duration <= 0) return 0
+  return duration < 10000 ? duration * 1000 : duration
+}
+
 function calcDuration(raw, audioInfo) {
-  if (raw.Duration) return Number(raw.Duration) * 1000
-  const candidate = Number(
-    raw.timelen || raw.timelength || raw.timelength_128 || audioInfo.timelength || 0
+  const duration = normalizeDuration(
+    raw.Duration ??
+      raw.duration ??
+      raw.timelen ??
+      raw.timelength ??
+      raw.time_length ??
+      raw.timelength_128 ??
+      raw.timelength_320 ??
+      raw.timelength_flac ??
+      audioInfo.timelength ??
+      audioInfo.duration ??
+      audioInfo.time_length
   )
-  if (candidate > 0) return candidate < 10000 ? candidate * 1000 : candidate
+  if (duration) return duration
   // AI 推荐等接口没有时长时间，用 128k 文件大小除以码率估算
-  const size128 = Number(audioInfo.filesize_128 || audioInfo.filesize || raw.size || 0)
+  const related128 = (raw.relate_goods || []).find((item) => Number(item.bitrate) === 128)
+  const size128 = Number(
+    audioInfo.filesize_128 ||
+      audioInfo.filesize ||
+      raw.filesize_128 ||
+      raw.filesize ||
+      raw.file_size ||
+      raw.size ||
+      raw.FileSize ||
+      related128?.size ||
+      0
+  )
   if (size128 > 0) return Math.round((size128 / 16000) * 1000)
   return 0
 }

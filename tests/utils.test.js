@@ -49,6 +49,12 @@ test('toSong 支持歌单 timelen 字段与文件大小回退', () => {
 
   const estimated = toSong({ hash: 'h2', name: 'Song', size: 4823865 })
   assert.equal(estimated.duration, 301492)
+
+  const radio = toSong({ hash: 'h3', name: 'Song', time_length: 238, filesize_128: 3808900 })
+  assert.equal(radio.duration, 238000)
+
+  const search = toSong({ hash: 'h4', name: 'Song', Duration: 269 })
+  assert.equal(search.duration, 269000)
 })
 
 test('fixImg 仅代理 http 地址', () => {
