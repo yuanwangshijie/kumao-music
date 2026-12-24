@@ -125,7 +125,13 @@ onMounted(async () => {
 
     <AiRecommend />
 
-    <template v-if="discover.length">
+    <section v-if="discover.length" class="section">
+      <div class="section-head">
+        <h2>猜你喜欢</h2>
+        <button :disabled="batchLoading" @click="loadDiscover">
+          {{ batchLoading ? '正在换一批…' : '换一批' }}
+        </button>
+      </div>
       <section class="discover-grid">
         <div v-for="(song, i) in discover" :key="song.hash" class="grid-card" @click="playList(discover, i)">
           <img v-if="song.cover" class="grid-cover" :src="fixImg(song.cover)" alt="" />
@@ -134,11 +140,7 @@ onMounted(async () => {
           <div class="grid-singer">{{ song.singer }}</div>
         </div>
       </section>
-
-      <button class="refresh" :disabled="batchLoading" @click="loadDiscover">
-        {{ batchLoading ? '正在换一批…' : '换一批' }}
-      </button>
-    </template>
+    </section>
 
     <section v-if="newSongs.length" class="section">
       <div class="section-head">
@@ -309,11 +311,11 @@ onMounted(async () => {
 
 @media (min-width: 760px) {
   .discover-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .grid-cover {
-    height: 213px;
+    height: 153px;
   }
 }
 
@@ -334,18 +336,7 @@ onMounted(async () => {
   text-overflow: ellipsis;
 }
 
-.refresh {
-  display: block;
-  width: 100%;
-  height: 40px;
-  margin-top: 12px;
-  border-radius: 999px;
-  background: var(--card);
-  color: var(--text-2);
-  font-size: 13px;
-}
-
-.refresh:active {
-  background: var(--card-2);
+.section-head button:disabled {
+  opacity: 0.5;
 }
 </style>
