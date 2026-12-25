@@ -8,6 +8,7 @@ import {
   buildShuffleOrder,
   mergeShuffleFuture,
   nextCycleOrder,
+  orderQueueSongs,
   trimPlayedOrder,
 } from './services/playOrder.js'
 import { playMedia } from './services/mediaPlayback.js'
@@ -41,6 +42,9 @@ export const player = reactive({
   rate: Number(localStorage.getItem('kg_rate')) || 1,
   get current() {
     return this.queue[this.index] || null
+  },
+  get displayQueue() {
+    return this.mode === 'shuffle' ? orderQueueSongs(this.queue, shuffleOrder) : this.queue
   },
 })
 

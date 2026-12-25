@@ -10,7 +10,9 @@ import { showToast } from '../toast'
 const route = useRoute()
 const router = useRouter()
 const keyword = ref('')
+const searchType = ref('song')
 const songs = ref([])
+const playlists = ref([])
 const page = ref(1)
 const total = ref(0)
 const loading = ref(false)
@@ -95,6 +97,7 @@ function clearHistory() {
 async function doSearch(reset = true, pageNo = 1) {
   const value = keyword.value.trim()
   if (!value) return
+  const type = searchType.value
   abortSearch()
   const controller = new AbortController()
   searchAbort = controller
@@ -102,16 +105,24 @@ async function doSearch(reset = true, pageNo = 1) {
   if (reset) {
     page.value = 1
     songs.value = []
+    playlists.value = []
     total.value = 0
     searched.value = true
     suggestions.value = []
   }
   loading.value = true
   try {
-    const result = await api.search(value, pageNo, { signal: controller.signal })
+    const result =
+      type === 'playlist'
+        ? await api.searchPlaylists(value, pageNo, { signal: controller.signal })
+        : await api.search(value, pageNo, { signal: controller.signal })
     if (seq !== searchSeq) return
     page.value = pageNo
-    songs.value = pageNo === 1 ? result.songs : songs.value.concat(result.songs)
+    if (type === 'playlist') {
+      playlists.value = pageNo === 1 ? result.playlists : playlists.value.concat(result.playlists)
+    } else {
+      songs.value = pageNo === 1 ? result.songs : songs.value.concat(result.songs)
+    }
     total.value = result.total
     if (pageNo === 1) {
       history.value = [value, ...history.value.filter((item) => item !== value)].slice(0, 8)
@@ -126,8 +137,19 @@ async function doSearch(reset = true, pageNo = 1) {
 }
 
 function loadMore() {
-  if (songs.value.length >= total.value || loading.value) return
+  const loaded = searchType.value === 'playlist' ? playlists.value.length : songs.value.length
+  if (loaded >= total.value || loading.value) return
   doSearch(false, page.value + 1)
+}
+
+function switchSearchType(type) {
+  if (searchType.value === type) return
+  searchType.value = type
+  if (keyword.value.trim()) doSearch()
+}
+
+function openPlaylist(item) {
+  router.push({ path: '/list', query: { type: 'playlist', id: item.id, title: item.title } })
 }
 
 function useKeyword(value) {
@@ -163,9 +185,14 @@ watch(
         <circle cx="11" cy="11" r="7" />
         <path d="m16.5 16.5 4 4" stroke-linecap="round" />
       </svg>
-      <input v-model="keyword" type="search" enterkeyhint="search" placeholder="搜索歌曲、歌手" />
+      <input v-model="keyword" type="search" enterkeyhint="search" placeholder="搜索歌曲、歌手或歌单" />
       <button type="submit">搜索</button>
     </form>
+
+    <div class="search-tabs">
+      <button :class="{ active: searchType === 'song' }" @click="switchSearchType('song')">单曲</button>
+      <button :class="{ active: searchType === 'playlist' }" @click="switchSearchType('playlist')">歌单</button>
+    </div>
 
     <section v-if="suggestions.length" class="section">
       <div class="suggestion-list">
@@ -198,14 +225,47 @@ watch(
 
     <section v-if="searched" class="section">
       <div class="section-head">
-        <h2>搜索结果</h2>
-        <span v-if="total" class="total">共 {{ total }} 首</span>
+        <h2>{{ searchType === 'playlist' ? '歌单结果' : '单曲结果' }}</h2>
+        <span v-if="total" class="total">
+          共 {{ total }} {{ searchType === 'playlist' ? '个' : '首' }}
+        </span>
       </div>
-      <SongItem v-for="(song, i) in songs" :key="song.hash" :song="song" :index="i" @play="playList(songs, i)" />
-      <div v-if="!loading && !songs.length" class="empty">没有找到相关歌曲</div>
+      <template v-if="searchType === 'playlist'">
+        <button
+          v-for="item in playlists"
+          :key="item.id"
+          class="playlist-result"
+          @click="openPlaylist(item)"
+        >
+          <img v-if="item.cover" :src="item.cover" alt="" loading="lazy" />
+          <span v-else class="playlist-cover-fallback">歌</span>
+          <span class="playlist-result-info">
+            <strong>{{ item.title }}</strong>
+            <small>{{ item.nickname }} · {{ item.count }} 首</small>
+          </span>
+        </button>
+        <div v-if="!loading && !playlists.length" class="empty">没有找到相关歌单</div>
+      </template>
+      <template v-else>
+        <SongItem v-for="(song, i) in songs" :key="song.hash" :song="song" :index="i" @play="playList(songs, i)" />
+        <div v-if="!loading && !songs.length" class="empty">没有找到相关歌曲</div>
+      </template>
       <div v-if="loading" class="loading">正在搜索…</div>
-      <BatchCacheButton v-if="songs.length" class="load-more" :songs="songs" label="缓存当前列表" />
-      <button v-if="songs.length && songs.length < total" class="load-more" :disabled="loading" @click="loadMore">
+      <BatchCacheButton
+        v-if="searchType === 'song' && songs.length"
+        class="load-more"
+        :songs="songs"
+        label="缓存当前列表"
+      />
+      <button
+        v-if="
+          (searchType === 'playlist' ? playlists.length : songs.length) &&
+          (searchType === 'playlist' ? playlists.length : songs.length) < total
+        "
+        class="load-more"
+        :disabled="loading"
+        @click="loadMore"
+      >
         加载更多
       </button>
     </section>
@@ -213,6 +273,86 @@ watch(
 </template>
 
 <style scoped>
+.search-tabs {
+  display: flex;
+  margin: 12px 0;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--card);
+}
+
+.search-tabs button {
+  flex: 1;
+  height: 34px;
+  border-radius: 999px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.search-tabs button + button {
+  margin-left: 4px;
+}
+
+.search-tabs button.active {
+  background: var(--card-2);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.playlist-result {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 8px 0;
+  color: var(--text);
+  text-align: left;
+}
+
+.playlist-result > * + * {
+  margin-left: 12px;
+}
+
+.playlist-result img,
+.playlist-cover-fallback {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--card-2);
+  flex: none;
+}
+
+.playlist-cover-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-3);
+  font-size: 20px;
+}
+
+.playlist-result-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.playlist-result-info strong,
+.playlist-result-info small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.playlist-result-info strong {
+  font-size: 14px;
+}
+
+.playlist-result-info small {
+  margin-top: 5px;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
 .clear-history {
   color: var(--text-3);
   font-size: 12px;

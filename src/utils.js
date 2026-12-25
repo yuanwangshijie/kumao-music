@@ -114,6 +114,18 @@ export function toSong(raw = {}) {
   }
 }
 
+export function toPlaylistSearchItem(raw = {}) {
+  const id = raw.global_collection_id || raw.gid || raw.specialid || raw.special_id
+  if (!id) return null
+  return {
+    id,
+    title: raw.specialname || raw.name || '未命名歌单',
+    cover: fixImg(raw.img || raw.imgurl || ''),
+    nickname: raw.nickname || raw.username || '酷狗用户',
+    count: Number(raw.song_count || raw.songcount || raw.count) || 0,
+  }
+}
+
 /**
  * 在按时间排序的歌词中查找当前时间对应的行索引
  * @param {import('./types').LyricLine[]} lines

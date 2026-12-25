@@ -1,6 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { findLyricIndex, fixImg, fmtDuration, fmtSize, parseLrc, toSong } from '../src/utils.js'
+import {
+  findLyricIndex,
+  fixImg,
+  fmtDuration,
+  fmtSize,
+  parseLrc,
+  toPlaylistSearchItem,
+  toSong,
+} from '../src/utils.js'
 import { CONFIG, mediaProxyUrl } from '../src/config.js'
 
 test('parseLrc 解析多时间标签并排序', () => {
@@ -65,6 +73,24 @@ test('fixImg 仅代理 http 地址', () => {
     mediaProxyUrl('http://a.com/320/x.jpg')
   )
   assert.ok(fixImg('http://a.com/x.jpg').startsWith(`${CONFIG.mediaBase}/?url=`))
+})
+
+test('toPlaylistSearchItem 归一化歌单搜索结果', () => {
+  const playlist = toPlaylistSearchItem({
+    gid: 'collection_3_1_2_0',
+    specialname: '周杰伦歌单',
+    img: 'https://a.com/cover.jpg',
+    nickname: '酷狗用户',
+    song_count: '88',
+  })
+  assert.deepEqual(playlist, {
+    id: 'collection_3_1_2_0',
+    title: '周杰伦歌单',
+    cover: 'https://a.com/cover.jpg',
+    nickname: '酷狗用户',
+    count: 88,
+  })
+  assert.equal(toPlaylistSearchItem({ specialid: 0 }), null)
 })
 
 test('时间与大小格式化', () => {

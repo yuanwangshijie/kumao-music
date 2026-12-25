@@ -149,6 +149,7 @@ import {
   buildShuffleOrder,
   mergeShuffleFuture,
   nextCycleOrder,
+  orderQueueSongs,
   shuffleArray,
   trimPlayedOrder,
 } from '../src/services/playOrder.js'
@@ -195,6 +196,15 @@ test('trimPlayedOrder 只裁掉超过上限的播放历史', () => {
   assert.deepEqual(result.removed, ['a', 'b', 'c'])
   assert.deepEqual(result.order, ['d', 'e', 'f', 'g'])
   assert.deepEqual(trimPlayedOrder(['a', 'b'], 'b', 3).removed, [])
+})
+
+test('orderQueueSongs 按实际随机顺序展示歌曲并保留遗漏项', () => {
+  const songs = [{ hash: 'a' }, { hash: 'b' }, { hash: 'c' }]
+  const ordered = orderQueueSongs(songs, ['c', 'a', 'missing'])
+  assert.deepEqual(
+    ordered.map((song) => song.hash),
+    ['c', 'a', 'b']
+  )
 })
 
 import { evaluatePlaybackHealth } from '../src/services/playbackWatchdog.js'

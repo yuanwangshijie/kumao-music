@@ -46,3 +46,13 @@ export function trimPlayedOrder(order, currentHash, historyLimit = 50) {
     removed: removeCount ? order.slice(0, removeCount) : [],
   }
 }
+
+export function orderQueueSongs(songs, order) {
+  const byHash = new Map(songs.map((song) => [song.hash, song]))
+  const ordered = order.map((hash) => byHash.get(hash)).filter(Boolean)
+  const included = new Set(order)
+  for (const song of songs) {
+    if (!included.has(song.hash)) ordered.push(song)
+  }
+  return ordered
+}
