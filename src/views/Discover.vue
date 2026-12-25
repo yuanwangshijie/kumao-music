@@ -90,7 +90,7 @@ onMounted(async () => {
         <circle cx="11" cy="11" r="7" />
         <path d="m16.5 16.5 4 4" stroke-linecap="round" />
       </svg>
-      <input v-model="keyword" type="search" enterkeyhint="search" placeholder="搜索歌曲、歌手" />
+      <input v-model="keyword" type="search" enterkeyhint="search" placeholder="搜索歌曲、歌手或歌单" />
       <button type="submit">搜索</button>
     </form>
 
