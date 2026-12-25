@@ -416,6 +416,8 @@ html.keyboard-open .bottom-dock {
   align-items: center;
   justify-content: center;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28), inset 0 0 0 2px var(--glass-highlight);
+  touch-action: none;
+  -ms-touch-action: none;
 }
 
 .tab-center:active {

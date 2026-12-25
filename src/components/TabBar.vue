@@ -13,6 +13,45 @@ const tabs = [
 function openPlayer() {
   if (player.current) router.push('/player')
 }
+
+let touchStart = null
+let swipeHandledAt = 0
+
+function onCenterTouchStart(event) {
+  touchStart =
+    event.touches.length === 1
+      ? { x: event.touches[0].clientX, y: event.touches[0].clientY }
+      : null
+}
+
+function onCenterTouchMove(event) {
+  if (!touchStart || event.touches.length !== 1) return
+  const dx = event.touches[0].clientX - touchStart.x
+  const dy = event.touches[0].clientY - touchStart.y
+  if (dy < -8 && Math.abs(dy) > Math.abs(dx) && event.cancelable) event.preventDefault()
+}
+
+function onCenterTouchEnd(event) {
+  if (!touchStart) return
+  const start = touchStart
+  touchStart = null
+  if (event.changedTouches.length !== 1) return
+  const dx = event.changedTouches[0].clientX - start.x
+  const dy = event.changedTouches[0].clientY - start.y
+  if (dy > -28 || Math.abs(dy) <= Math.abs(dx)) return
+  if (event.cancelable) event.preventDefault()
+  swipeHandledAt = Date.now()
+  openPlayer()
+}
+
+function onCenterClick() {
+  if (Date.now() - swipeHandledAt < 500) return
+  openPlayer()
+}
+
+function onCenterTouchCancel() {
+  touchStart = null
+}
 </script>
 
 <template>
@@ -34,7 +73,15 @@ function openPlayer() {
       <span>{{ tab.label }}</span>
     </router-link>
 
-    <button class="tab-center" aria-label="正在播放" @click="openPlayer">
+    <button
+      class="tab-center"
+      aria-label="正在播放，点击或上滑打开"
+      @click="onCenterClick"
+      @touchstart="onCenterTouchStart"
+      @touchmove="onCenterTouchMove"
+      @touchend="onCenterTouchEnd"
+      @touchcancel="onCenterTouchCancel"
+    >
       <img
         v-if="player.current?.cover"
         :src="fixImg(player.current.cover)"
