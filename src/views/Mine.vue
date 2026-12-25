@@ -460,6 +460,28 @@ async function install() {
       </div>
     </section>
 
+    <section class="section">
+      <div class="section-head">
+        <h2>最近播放</h2>
+        <button v-if="history.length" @click="clearAllHistory">清空</button>
+      </div>
+      <div v-if="!history.length" class="empty">还没有播放记录</div>
+      <SongItem
+        v-for="(song, i) in visibleHistory"
+        :key="song.hash"
+        :song="song"
+        :index="i"
+        @play="playHistory(i)"
+      />
+      <button
+        v-if="history.length > 3"
+        class="history-toggle"
+        @click="historyExpanded = !historyExpanded"
+      >
+        {{ historyExpanded ? '收起' : `展开全部（${history.length} 首）` }}
+      </button>
+    </section>
+
     <section v-if="offlineState.items.length" class="section">
       <div class="section-head offline-head">
         <h2>离线音乐</h2>
@@ -489,28 +511,6 @@ async function install() {
         @click="offlineExpanded = !offlineExpanded"
       >
         {{ offlineExpanded ? '收起' : `展开全部（${offlineState.items.length} 首）` }}
-      </button>
-    </section>
-
-    <section class="section">
-      <div class="section-head">
-        <h2>最近播放</h2>
-        <button v-if="history.length" @click="clearAllHistory">清空</button>
-      </div>
-      <div v-if="!history.length" class="empty">还没有播放记录</div>
-      <SongItem
-        v-for="(song, i) in visibleHistory"
-        :key="song.hash"
-        :song="song"
-        :index="i"
-        @play="playHistory(i)"
-      />
-      <button
-        v-if="history.length > 3"
-        class="history-toggle"
-        @click="historyExpanded = !historyExpanded"
-      >
-        {{ historyExpanded ? '收起' : `展开全部（${history.length} 首）` }}
       </button>
     </section>
 
