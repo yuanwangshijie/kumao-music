@@ -6,12 +6,9 @@ defineOptions({ name: 'Discover' })
 import { api, ensureDevice } from '../api'
 import AiRecommend from '../components/AiRecommend.vue'
 import QualitySheet from '../components/QualitySheet.vue'
-import SongItem from '../components/SongItem.vue'
-import { playList } from '../play'
 import { showToast } from '../toast'
 
 const router = useRouter()
-const newSongs = ref([])
 const ranks = ref([])
 const playlists = ref([])
 const loading = ref(true)
@@ -64,13 +61,11 @@ onMounted(async () => {
       (value) => ({ status: 'fulfilled', value }),
       (reason) => ({ status: 'rejected', reason })
     )
-  const [songsResult, ranksResult, playlistsResult] = await Promise.all([
-    settle(api.newSongs(10)),
+  const [ranksResult, playlistsResult] = await Promise.all([
     settle(api.ranks()),
     settle(api.topPlaylists(8)),
   ])
   const results = [
-    ['新歌速递', songsResult, (v) => (newSongs.value = v)],
     ['排行榜', ranksResult, (v) => (ranks.value = v.slice(0, 6))],
     ['歌单', playlistsResult, (v) => (playlists.value = v.slice(0, 6))],
   ]
@@ -109,20 +104,6 @@ onMounted(async () => {
     </form>
 
     <AiRecommend />
-
-    <section v-if="newSongs.length" class="section">
-      <div class="section-head">
-        <h2>新歌速递</h2>
-        <button @click="playList(newSongs)">播放全部</button>
-      </div>
-      <SongItem
-        v-for="(song, i) in newSongs"
-        :key="song.hash"
-        :song="song"
-        :index="i"
-        @play="playList(newSongs, i)"
-      />
-    </section>
 
     <section v-if="ranks.length" class="section">
       <div class="section-head">

@@ -320,11 +320,6 @@ export const api = {
   userDetail: () =>
     request('/user/detail', { params: { userid: auth.userid, _t: Date.now() } }).then((j) => j.data),
 
-  newSongs: (pagesize = 12) =>
-    request('/top/song', { method: 'POST', body: { pagesize } }).then((j) =>
-      (Array.isArray(j.data) ? j.data : []).map(toSong).filter((s) => s.hash)
-    ),
-
   ranks: () =>
     request('/rank/list').then((j) =>
       (j.data?.info || []).map((r) => ({
