@@ -5,11 +5,9 @@ import { useRouter } from 'vue-router'
 defineOptions({ name: 'Discover' })
 import { api, ensureDevice } from '../api'
 import QualitySheet from '../components/QualitySheet.vue'
-import AiRecommend from '../components/AiRecommend.vue'
 import SongItem from '../components/SongItem.vue'
 import { playList } from '../play'
 import { showToast } from '../toast'
-import { fixImg } from '../utils'
 
 const router = useRouter()
 const discover = ref([])
@@ -59,7 +57,7 @@ function goSearch() {
 async function loadDiscover() {
   batchLoading.value = true
   try {
-    discover.value = await api.homeDiscover(8)
+    discover.value = await api.homeDiscover(10)
   } catch (error) {
     if (!error.offline) showToast(error.message)
   } finally {
@@ -68,7 +66,7 @@ async function loadDiscover() {
 }
 
 function playDiscover(index) {
-  playList(discover.value, index, { queueRefill: { aiPage: 1, tagid: null } })
+  playList(discover.value, index, { queueRefill: true })
 }
 
 function openList(type, item) {
@@ -127,8 +125,6 @@ onMounted(async () => {
       <button type="submit">搜索</button>
     </form>
 
-    <AiRecommend />
-
     <section v-if="discover.length" class="section">
       <div class="section-head">
         <h2>猜你喜欢</h2>
@@ -136,14 +132,13 @@ onMounted(async () => {
           {{ batchLoading ? '正在换一批…' : '换一批' }}
         </button>
       </div>
-      <section class="discover-grid">
-        <div v-for="(song, i) in discover" :key="song.hash" class="grid-card" @click="playDiscover(i)">
-          <img v-if="song.cover" class="grid-cover" :src="fixImg(song.cover)" alt="" />
-          <div v-else class="grid-cover grid-cover-fallback">♪</div>
-          <div class="grid-name">{{ song.name }}</div>
-          <div class="grid-singer">{{ song.singer }}</div>
-        </div>
-      </section>
+      <SongItem
+        v-for="(song, i) in discover"
+        :key="song.hash"
+        :song="song"
+        :index="i"
+        @play="playDiscover(i)"
+      />
     </section>
 
     <section v-if="newSongs.length" class="section">
@@ -192,7 +187,8 @@ onMounted(async () => {
   </div>
 </template>
 
-<style scoped>.offline-banner {
+<style scoped>
+.offline-banner {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -271,80 +267,6 @@ onMounted(async () => {
   color: var(--text);
   font-size: 12px;
   flex: none;
-}
-
-.discover-grid {
-  display: flex;
-  gap: 10px;
-  overflow-x: auto;
-  padding: 2px 0 4px;
-  scrollbar-width: none;
-}
-
-.discover-grid::-webkit-scrollbar {
-  display: none;
-}
-
-.grid-card {
-  flex: 0 0 132px;
-  padding: 6px;
-  border-radius: var(--radius);
-  background: var(--card);
-}
-
-.grid-card:active {
-  background: var(--card-2);
-}
-
-.grid-cover {
-  width: 100%;
-  height: 120px;
-  border-radius: 12px;
-  object-fit: cover;
-  background: var(--card-2);
-}
-
-.grid-cover-fallback {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-3);
-  font-size: 28px;
-}
-
-@media (min-width: 760px) {
-  .discover-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-    overflow: visible;
-    padding: 0;
-  }
-
-  .grid-card {
-    padding: 8px;
-  }
-
-  .grid-cover {
-    height: 153px;
-  }
-}
-
-.grid-name {
-  margin-top: 8px;
-  font-size: 13px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.grid-singer {
-  margin-top: 3px;
-  color: var(--text-3);
-  font-size: 11px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .section-head button:disabled {

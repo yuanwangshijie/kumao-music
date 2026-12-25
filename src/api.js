@@ -459,39 +459,6 @@ export const api = {
       }
     }),
 
-  aiFreeScenes: () =>
-    request('/ai/free/scene').then((j) =>
-      (j.data?.scenes || []).map((scene) => ({
-        id: scene.scene_id,
-        name: scene.scene_name,
-        tagid: Number(scene.tagid),
-      }))
-    ),
-
-  aiFreeRecommend: (page = 1, pagesize = 20) =>
-    request('/ai/free/recommend', { method: 'POST', body: { page, pagesize, source: 2 } }).then(
-      (j) => ({
-        songs: (j.data?.list || []).map(toSong).filter((s) => s.hash),
-      })
-    ),
-
-  aiFreeSceneSongs: (tagid, pagesize = 6) =>
-    request('/ai/free/scene/song', {
-      method: 'POST',
-      params: { tagid, pagesize },
-      body: { pagesize },
-    }).then((j) => ({
-      songs: (j.data?.list || []).map(toSong).filter((s) => s.hash),
-      isEnd: j.data?.is_end === 1,
-    })),
-
-  aiFreeRadioSongs: (mode = 'normal') =>
-    request('/ai/free/radio/song', { method: 'POST', body: { mode, action: 'login' } }).then(
-      (j) => ({
-        songs: (j.data?.song_list || []).map(toSong).filter((s) => s.hash),
-      })
-    ),
-
   signIn: () => request('/youth/vip', { method: 'POST' }),
   dayVip: () => request('/youth/day/vip', { method: 'POST', params: { receive_day: todayKey() } }),
   upgradeVip: () => request('/youth/day/vip/upgrade', { method: 'POST' }),

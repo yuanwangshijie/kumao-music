@@ -654,55 +654,24 @@ async function load(index, autoplay = true, resume = null) {
 }
 
 function normalizeQueueRefill(value) {
-  if (!value || typeof value !== 'object') return null
-  const rawTagid = value.tagid
-  const tagid = rawTagid === null || rawTagid === undefined ? null : Number(rawTagid)
-  if (tagid !== null && !Number.isFinite(tagid)) return null
-  return {
-    aiPage: Math.max(1, Math.trunc(Number(value.aiPage) || 1)),
-    tagid,
-    radioMode: value.radioMode === 'small' ? 'small' : 'normal',
-  }
-}
-
-function refillRequest(meta) {
-  if (meta.tagid === null) {
-    const page = meta.aiPage + 1
-    return api.aiFreeRecommend(page, 10).then((result) => ({ ...result, page }))
-  }
-  if (meta.tagid > 0) return api.aiFreeSceneSongs(meta.tagid, 10)
-  return api.aiFreeRadioSongs(meta.radioMode === 'small' ? 'small' : 'normal')
-}
-
-function settleRequest(request) {
-  return request.then(
-    (value) => ({ ok: true, value }),
-    () => ({ ok: false, value: null })
-  )
+  return value ? true : null
 }
 
 async function refillQueue() {
-  const meta = player.queueRefill
-  if (!meta || refillLoading || (typeof navigator !== 'undefined' && navigator.onLine === false)) return
+  if (!player.queueRefill || refillLoading || (typeof navigator !== 'undefined' && navigator.onLine === false)) return
   const token = refillSeq
   refillLoading = true
   try {
-    const [ai, discover] = await Promise.all([
-      settleRequest(refillRequest(meta)),
-      settleRequest(api.homeDiscover(8)),
-    ])
-    if (token !== refillSeq || player.queueRefill !== meta) return
-    if (ai.ok && ai.value.page) meta.aiPage = ai.value.page
-    const incoming = [
-      ...(ai.ok && Array.isArray(ai.value.songs) ? ai.value.songs : []),
-      ...(discover.ok && Array.isArray(discover.value) ? discover.value : []),
-    ]
+    const incoming = await api.homeDiscover(10)
+    if (token !== refillSeq || !player.queueRefill) return
     const queue = mergeUniqueSongs(player.queue, incoming)
     if (queue.length === player.queue.length) return
     const fresh = queue.slice(player.queue.length)
     player.queue = [...player.queue, ...(player.mode === 'shuffle' ? shuffleArray(fresh) : fresh)]
     syncShuffleOrder()
     saveState()
+  } catch {
+    // 推荐获取失败时保留当前队列
   } finally {
     if (token === refillSeq) refillLoading = false
   }

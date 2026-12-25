@@ -160,13 +160,11 @@ body,
 .shell,
 .bottom-dock,
 .tabbar,
-.song,
-.grid-card {
+.song {
   transition: transform 0.12s ease, background-color 0.15s ease;
 }
 
-.song:active,
-.grid-card:active {
+.song:active {
   transform: scale(0.98);
 }
 
@@ -557,10 +555,6 @@ html.keyboard-open .bottom-dock {
   gap: 0 !important;
 }
 
-.no-flex-gap .discover-grid {
-  gap: 0 !important;
-}
-
 .no-flex-gap .back-bar > * + * { margin-left: 10px; }
 .no-flex-gap .hscroll > * + * { margin-left: 12px; }
 .no-flex-gap .chip-row > * { margin: 0 8px 8px 0; }
@@ -593,8 +587,6 @@ html.keyboard-open .bottom-dock {
 .no-flex-gap .auto-cache-row > * + * { margin-left: 12px; }
 .no-flex-gap .auto-cache-row > span > * + * { margin-top: 2px; }
 .no-flex-gap .scrub-indicator > * + * { margin-left: 10px; }
-.no-flex-gap .discover-grid > * + * { margin-left: 12px; }
-
 .no-backdrop-filter .toast,
 .no-backdrop-filter .search-entry,
 .no-backdrop-filter .profile,

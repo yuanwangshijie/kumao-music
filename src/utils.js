@@ -41,7 +41,7 @@ function calcDuration(raw, audioInfo) {
       audioInfo.time_length
   )
   if (duration) return duration
-  // AI 推荐等接口没有时长时间，用 128k 文件大小除以码率估算
+  // 接口没有时长时间，用 128k 文件大小除以码率估算
   const related128 = (raw.relate_goods || []).find((item) => Number(item.bitrate) === 128)
   const size128 = Number(
     audioInfo.filesize_128 ||
