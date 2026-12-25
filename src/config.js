@@ -12,7 +12,7 @@ export const CONFIG = {
   scrubSecondsPerPx: 0.3,
   scrubThresholdPx: 8,
   scrubPreviewTimeout: 5000,
-  offlineMaxBytes: 300 * 1024 * 1024,
+  offlineMaxBytes: 2 * 1024 * 1024 * 1024,
   offlineConcurrency: 2,
   historyLimit: 50,
   maxAutoSkip: 5,
