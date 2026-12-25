@@ -28,7 +28,7 @@ function onCenterTouchMove(event) {
   if (!touchStart || event.touches.length !== 1) return
   const dx = event.touches[0].clientX - touchStart.x
   const dy = event.touches[0].clientY - touchStart.y
-  if (dy < -8 && Math.abs(dy) > Math.abs(dx) && event.cancelable) event.preventDefault()
+  if (dy < -1 && Math.abs(dy) > Math.abs(dx) && event.cancelable) event.preventDefault()
 }
 
 function onCenterTouchEnd(event) {
