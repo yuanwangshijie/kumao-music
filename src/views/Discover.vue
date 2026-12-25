@@ -10,7 +10,6 @@ import { showToast } from '../toast'
 
 const router = useRouter()
 const ranks = ref([])
-const playlists = ref([])
 const loading = ref(true)
 const keyword = ref('')
 const qualityOpen = ref(false)
@@ -61,19 +60,11 @@ onMounted(async () => {
       (value) => ({ status: 'fulfilled', value }),
       (reason) => ({ status: 'rejected', reason })
     )
-  const [ranksResult, playlistsResult] = await Promise.all([
-    settle(api.ranks()),
-    settle(api.topPlaylists(8)),
-  ])
-  const results = [
-    ['排行榜', ranksResult, (v) => (ranks.value = v.slice(0, 6))],
-    ['歌单', playlistsResult, (v) => (playlists.value = v.slice(0, 6))],
-  ]
-  for (const [label, result, apply] of results) {
-    if (result.status === 'fulfilled') apply(result.value)
-    else if (!result.reason?.offline) {
-      showToast(`${label}加载失败：${result.reason?.message || '请稍后重试'}`)
-    }
+  const result = await settle(api.ranks())
+  if (result.status === 'fulfilled') {
+    ranks.value = result.value.slice(0, 6)
+  } else if (!result.reason?.offline) {
+    showToast(`排行榜加载失败：${result.reason?.message || '请稍后重试'}`)
   }
   loading.value = false
 })
@@ -114,19 +105,6 @@ onMounted(async () => {
           <img v-if="rank.cover" class="cover" :src="rank.cover" alt="" loading="lazy" />
           <div v-else class="cover-fallback">榜</div>
           <div class="title">{{ rank.title }}</div>
-        </div>
-      </div>
-    </section>
-
-    <section v-if="playlists.length" class="section">
-      <div class="section-head">
-        <h2>推荐歌单</h2>
-      </div>
-      <div class="hscroll">
-        <div v-for="item in playlists" :key="item.id" class="cover-card" @click="openList('playlist', item)">
-          <img v-if="item.cover" class="cover" :src="item.cover" alt="" loading="lazy" />
-          <div v-else class="cover-fallback">歌</div>
-          <div class="title">{{ item.title }}</div>
         </div>
       </div>
     </section>

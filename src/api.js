@@ -329,15 +329,6 @@ export const api = {
       }))
     ),
 
-  topPlaylists: (pagesize = 8) =>
-    request('/top/playlist', { method: 'POST', body: { pagesize } }).then((j) =>
-      (j.data?.special_list || []).map((p) => ({
-        id: p.global_collection_id,
-        title: p.specialname,
-        cover: fixImg(p.imgurl),
-      }))
-    ),
-
   rankSongs: (rankid, options = {}) =>
     request('/rank/audio', {
       method: 'POST',
