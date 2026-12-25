@@ -4,18 +4,17 @@ import { useRouter } from 'vue-router'
 
 defineOptions({ name: 'Discover' })
 import { api, ensureDevice } from '../api'
+import AiRecommend from '../components/AiRecommend.vue'
 import QualitySheet from '../components/QualitySheet.vue'
 import SongItem from '../components/SongItem.vue'
 import { playList } from '../play'
 import { showToast } from '../toast'
 
 const router = useRouter()
-const discover = ref([])
 const newSongs = ref([])
 const ranks = ref([])
 const playlists = ref([])
 const loading = ref(true)
-const batchLoading = ref(false)
 const keyword = ref('')
 const qualityOpen = ref(false)
 const offline = ref(typeof navigator !== 'undefined' && navigator.onLine === false)
@@ -54,21 +53,6 @@ function goSearch() {
   router.push({ path: '/search', query: { keywords: value } })
 }
 
-async function loadDiscover() {
-  batchLoading.value = true
-  try {
-    discover.value = await api.homeDiscover(10)
-  } catch (error) {
-    if (!error.offline) showToast(error.message)
-  } finally {
-    batchLoading.value = false
-  }
-}
-
-function playDiscover(index) {
-  playList(discover.value, index, { queueRefill: true })
-}
-
 function openList(type, item) {
   router.push({ path: '/list', query: { type, id: item.id, title: item.title } })
 }
@@ -97,7 +81,6 @@ onMounted(async () => {
     }
   }
   loading.value = false
-  loadDiscover()
 })
 </script>
 
@@ -125,21 +108,7 @@ onMounted(async () => {
       <button type="submit">搜索</button>
     </form>
 
-    <section v-if="discover.length" class="section">
-      <div class="section-head">
-        <h2>猜你喜欢</h2>
-        <button :disabled="batchLoading" @click="loadDiscover">
-          {{ batchLoading ? '正在换一批…' : '换一批' }}
-        </button>
-      </div>
-      <SongItem
-        v-for="(song, i) in discover"
-        :key="song.hash"
-        :song="song"
-        :index="i"
-        @play="playDiscover(i)"
-      />
-    </section>
+    <AiRecommend />
 
     <section v-if="newSongs.length" class="section">
       <div class="section-head">

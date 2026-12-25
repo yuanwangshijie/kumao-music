@@ -654,16 +654,36 @@ async function load(index, autoplay = true, resume = null) {
 }
 
 function normalizeQueueRefill(value) {
-  return value ? true : null
+  if (!value || typeof value !== 'object') return null
+  const rawTagid = value.tagid
+  const tagid = rawTagid === null || rawTagid === undefined ? null : Number(rawTagid)
+  if (tagid !== null && !Number.isFinite(tagid)) return null
+  return {
+    aiPage: Math.max(1, Math.trunc(Number(value.aiPage) || 1)),
+    tagid,
+    radioMode: value.radioMode === 'small' ? 'small' : 'normal',
+  }
+}
+
+function refillRequest(meta) {
+  if (meta.tagid === null) {
+    const page = meta.aiPage + 1
+    return api.aiFreeRecommend(page, 10).then((result) => ({ ...result, page }))
+  }
+  if (meta.tagid > 0) return api.aiFreeSceneSongs(meta.tagid, 10)
+  return api.aiFreeRadioSongs(meta.radioMode === 'small' ? 'small' : 'normal')
 }
 
 async function refillQueue() {
-  if (!player.queueRefill || refillLoading || (typeof navigator !== 'undefined' && navigator.onLine === false)) return
+  const meta = player.queueRefill
+  if (!meta || refillLoading || (typeof navigator !== 'undefined' && navigator.onLine === false)) return
   const token = refillSeq
   refillLoading = true
   try {
-    const incoming = await api.homeDiscover(10)
-    if (token !== refillSeq || !player.queueRefill) return
+    const result = await refillRequest(meta)
+    if (token !== refillSeq || player.queueRefill !== meta) return
+    if (result.page) meta.aiPage = result.page
+    const incoming = Array.isArray(result.songs) ? result.songs : []
     const queue = mergeUniqueSongs(player.queue, incoming)
     if (queue.length === player.queue.length) return
     const fresh = queue.slice(player.queue.length)

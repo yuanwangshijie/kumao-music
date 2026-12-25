@@ -320,14 +320,6 @@ export const api = {
   userDetail: () =>
     request('/user/detail', { params: { userid: auth.userid, _t: Date.now() } }).then((j) => j.data),
 
-  homeDiscover: (pagesize = 4) =>
-    request('/home/discover', { method: 'POST', body: { pagesize } }).then((j) =>
-      (j.data?.items || [])
-        .map((item) => toSong(item.song_info))
-        .filter((s) => s.hash)
-        .slice(0, pagesize)
-    ),
-
   newSongs: (pagesize = 12) =>
     request('/top/song', { method: 'POST', body: { pagesize } }).then((j) =>
       (Array.isArray(j.data) ? j.data : []).map(toSong).filter((s) => s.hash)
@@ -458,6 +450,39 @@ export const api = {
         })),
       }
     }),
+
+  aiFreeScenes: () =>
+    request('/ai/free/scene').then((j) =>
+      (j.data?.scenes || []).map((scene) => ({
+        id: scene.scene_id,
+        name: scene.scene_name,
+        tagid: Number(scene.tagid),
+      }))
+    ),
+
+  aiFreeRecommend: (page = 1, pagesize = 20) =>
+    request('/ai/free/recommend', { method: 'POST', body: { page, pagesize, source: 2 } }).then(
+      (j) => ({
+        songs: (j.data?.list || []).map(toSong).filter((s) => s.hash),
+      })
+    ),
+
+  aiFreeSceneSongs: (tagid, pagesize = 6) =>
+    request('/ai/free/scene/song', {
+      method: 'POST',
+      params: { tagid, pagesize },
+      body: { pagesize },
+    }).then((j) => ({
+      songs: (j.data?.list || []).map(toSong).filter((s) => s.hash),
+      isEnd: j.data?.is_end === 1,
+    })),
+
+  aiFreeRadioSongs: (mode = 'normal') =>
+    request('/ai/free/radio/song', { method: 'POST', body: { mode, action: 'login' } }).then(
+      (j) => ({
+        songs: (j.data?.song_list || []).map(toSong).filter((s) => s.hash),
+      })
+    ),
 
   signIn: () => request('/youth/vip', { method: 'POST' }),
   dayVip: () => request('/youth/day/vip', { method: 'POST', params: { receive_day: todayKey() } }),
