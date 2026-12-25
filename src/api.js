@@ -1,5 +1,5 @@
 import { reactive } from 'vue'
-import { fixImg, parseLrc, toPlaylistSearchItem, toSong } from './utils.js'
+import { fixImg, parseLrc, toArtistSearchItem, toPlaylistSearchItem, toSong } from './utils.js'
 import { showToast } from './toast.js'
 import { CONFIG } from './config.js'
 
@@ -377,6 +377,15 @@ export const api = {
     }).then((j) => ({
       total: j.data?.total || 0,
       playlists: (j.data?.lists || []).map(toPlaylistSearchItem).filter(Boolean),
+    })),
+
+  searchArtists: (keywords, page = 1, options = {}) =>
+    request('/search', {
+      params: { keywords, type: 'author', page, pagesize: 12 },
+      signal: options.signal,
+    }).then((j) => ({
+      total: j.data?.total || 0,
+      artists: (j.data?.lists || []).map(toArtistSearchItem).filter(Boolean),
     })),
 
   hotSearch: () =>

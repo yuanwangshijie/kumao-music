@@ -6,6 +6,7 @@ import {
   fmtDuration,
   fmtSize,
   parseLrc,
+  toArtistSearchItem,
   toPlaylistSearchItem,
   toSong,
 } from '../src/utils.js'
@@ -91,6 +92,22 @@ test('toPlaylistSearchItem 归一化歌单搜索结果', () => {
     count: 88,
   })
   assert.equal(toPlaylistSearchItem({ specialid: 0 }), null)
+})
+
+test('toArtistSearchItem 归一化歌手搜索结果', () => {
+  const artist = toArtistSearchItem({
+    AuthorId: 3520,
+    AuthorName: '周杰伦',
+    Avatar: 'https://a.com/avatar.jpg',
+    AudioCount: 1904,
+  })
+  assert.deepEqual(artist, {
+    id: 3520,
+    name: '周杰伦',
+    avatar: 'https://a.com/avatar.jpg',
+    count: 1904,
+  })
+  assert.equal(toArtistSearchItem({ AuthorId: 0, AuthorName: '无效歌手' }), null)
 })
 
 test('时间与大小格式化', () => {

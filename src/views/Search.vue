@@ -3,7 +3,6 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api'
 import SongItem from '../components/SongItem.vue'
-import BatchCacheButton from '../components/BatchCacheButton.vue'
 import { playList } from '../play'
 import { showToast } from '../toast'
 
@@ -12,6 +11,7 @@ const router = useRouter()
 const keyword = ref('')
 const searchType = ref('song')
 const songs = ref([])
+const artists = ref([])
 const playlists = ref([])
 const page = ref(1)
 const total = ref(0)
@@ -105,6 +105,7 @@ async function doSearch(reset = true, pageNo = 1) {
   if (reset) {
     page.value = 1
     songs.value = []
+    artists.value = []
     playlists.value = []
     total.value = 0
     searched.value = true
@@ -112,14 +113,17 @@ async function doSearch(reset = true, pageNo = 1) {
   }
   loading.value = true
   try {
-    const result =
-      type === 'playlist'
-        ? await api.searchPlaylists(value, pageNo, { signal: controller.signal })
-        : await api.search(value, pageNo, { signal: controller.signal })
+    const options = { signal: controller.signal }
+    let result
+    if (type === 'playlist') result = await api.searchPlaylists(value, pageNo, options)
+    else if (type === 'artist') result = await api.searchArtists(value, pageNo, options)
+    else result = await api.search(value, pageNo, options)
     if (seq !== searchSeq) return
     page.value = pageNo
     if (type === 'playlist') {
       playlists.value = pageNo === 1 ? result.playlists : playlists.value.concat(result.playlists)
+    } else if (type === 'artist') {
+      artists.value = pageNo === 1 ? result.artists : artists.value.concat(result.artists)
     } else {
       songs.value = pageNo === 1 ? result.songs : songs.value.concat(result.songs)
     }
@@ -137,9 +141,15 @@ async function doSearch(reset = true, pageNo = 1) {
 }
 
 function loadMore() {
-  const loaded = searchType.value === 'playlist' ? playlists.value.length : songs.value.length
+  const loaded = loadedCount()
   if (loaded >= total.value || loading.value) return
   doSearch(false, page.value + 1)
+}
+
+function loadedCount() {
+  if (searchType.value === 'playlist') return playlists.value.length
+  if (searchType.value === 'artist') return artists.value.length
+  return songs.value.length
 }
 
 function switchSearchType(type) {
@@ -150,6 +160,12 @@ function switchSearchType(type) {
 
 function openPlaylist(item) {
   router.push({ path: '/list', query: { type: 'playlist', id: item.id, title: item.title } })
+}
+
+function openArtist(item) {
+  searchType.value = 'song'
+  keyword.value = item.name
+  doSearch()
 }
 
 function useKeyword(value) {
@@ -191,6 +207,7 @@ watch(
 
     <div class="search-tabs">
       <button :class="{ active: searchType === 'song' }" @click="switchSearchType('song')">单曲</button>
+      <button :class="{ active: searchType === 'artist' }" @click="switchSearchType('artist')">歌手</button>
       <button :class="{ active: searchType === 'playlist' }" @click="switchSearchType('playlist')">歌单</button>
     </div>
 
@@ -225,9 +242,11 @@ watch(
 
     <section v-if="searched" class="section">
       <div class="section-head">
-        <h2>{{ searchType === 'playlist' ? '歌单结果' : '单曲结果' }}</h2>
+        <h2>
+          {{ searchType === 'playlist' ? '歌单结果' : searchType === 'artist' ? '歌手结果' : '单曲结果' }}
+        </h2>
         <span v-if="total" class="total">
-          共 {{ total }} {{ searchType === 'playlist' ? '个' : '首' }}
+          共 {{ total }} {{ searchType === 'playlist' ? '个' : searchType === 'artist' ? '位' : '首' }}
         </span>
       </div>
       <template v-if="searchType === 'playlist'">
@@ -246,22 +265,29 @@ watch(
         </button>
         <div v-if="!loading && !playlists.length" class="empty">没有找到相关歌单</div>
       </template>
+      <template v-else-if="searchType === 'artist'">
+        <button
+          v-for="item in artists"
+          :key="item.id"
+          class="playlist-result artist-result"
+          @click="openArtist(item)"
+        >
+          <img v-if="item.avatar" :src="item.avatar" alt="" loading="lazy" />
+          <span v-else class="playlist-cover-fallback">唱</span>
+          <span class="playlist-result-info">
+            <strong>{{ item.name }}</strong>
+            <small>{{ item.count }} 首歌曲</small>
+          </span>
+        </button>
+        <div v-if="!loading && !artists.length" class="empty">没有找到相关歌手</div>
+      </template>
       <template v-else>
         <SongItem v-for="(song, i) in songs" :key="song.hash" :song="song" :index="i" @play="playList(songs, i)" />
         <div v-if="!loading && !songs.length" class="empty">没有找到相关歌曲</div>
       </template>
       <div v-if="loading" class="loading">正在搜索…</div>
-      <BatchCacheButton
-        v-if="searchType === 'song' && songs.length"
-        class="load-more"
-        :songs="songs"
-        label="缓存当前列表"
-      />
       <button
-        v-if="
-          (searchType === 'playlist' ? playlists.length : songs.length) &&
-          (searchType === 'playlist' ? playlists.length : songs.length) < total
-        "
+        v-if="loadedCount() && loadedCount() < total"
         class="load-more"
         :disabled="loading"
         @click="loadMore"
@@ -320,6 +346,11 @@ watch(
   object-fit: cover;
   background: var(--card-2);
   flex: none;
+}
+
+.artist-result img,
+.artist-result .playlist-cover-fallback {
+  border-radius: 50%;
 }
 
 .playlist-cover-fallback {

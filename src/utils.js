@@ -126,6 +126,18 @@ export function toPlaylistSearchItem(raw = {}) {
   }
 }
 
+export function toArtistSearchItem(raw = {}) {
+  const id = raw.AuthorId || raw.authorid || raw.author_id || raw.singerid
+  const name = raw.AuthorName || raw.author_name || raw.singername || raw.name
+  if (!id || !name) return null
+  return {
+    id,
+    name,
+    avatar: fixImg(raw.Avatar || raw.author_avatar || raw.Image || ''),
+    count: Number(raw.AudioCount || raw.audio_count || raw.song_count) || 0,
+  }
+}
+
 /**
  * 在按时间排序的歌词中查找当前时间对应的行索引
  * @param {import('./types').LyricLine[]} lines
