@@ -332,7 +332,7 @@ const commentsOpen = ref(false)
     </div>
 
     <div class="bottom-row">
-      <button :aria-label="modeLabel" @click="toggleMode">
+      <button class="mode-btn" :aria-label="modeLabel" @click="toggleMode">
         <svg v-if="player.mode === 'list'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
           <path d="M17 3l3 3-3 3" stroke-linecap="round" stroke-linejoin="round" />
           <path d="M4 11V9a3 3 0 0 1 3-3h13" stroke-linecap="round" />
@@ -352,6 +352,7 @@ const commentsOpen = ref(false)
           <path d="m18 4 3 3-3 3" stroke-linecap="round" stroke-linejoin="round" />
           <path d="m18 14 3 3-3 3" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
+        <span>{{ modeLabel }}</span>
       </button>
       <div class="bottom-actions">
         <button
@@ -462,7 +463,7 @@ html[data-theme='light'] .art {
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: calc(14px + var(--safe-top)) 22px calc(16px + var(--safe-bottom));
+  padding: calc(12px + var(--safe-top)) 22px calc(16px + var(--safe-bottom));
   overflow: hidden;
   animation: player-in 0.22s cubic-bezier(0.32, 0.72, 0, 1);
 }
@@ -504,15 +505,16 @@ to {
 }
 
 .player-top,
+.drag-handle,
 .art-wrap,
 .song-title,
 .song-sub,
-.lyrics,
 .progress-wrap,
 .controls,
 .bottom-row {
   position: relative;
   z-index: 1;
+  flex: none;
 }
 
 .player-top {
@@ -546,16 +548,16 @@ to {
 .art-wrap {
   display: flex;
   justify-content: center;
-  margin-top: 26px;
+  margin-top: 18px;
 }
 
 .art {
-  width: 62vw;
-  height: 62vw;
-  max-width: 280px;
-  max-height: 280px;
-  width: min(62vw, 280px);
-  height: min(62vw, 280px);
+  width: 58vw;
+  height: 58vw;
+  max-width: 230px;
+  max-height: 230px;
+  width: min(58vw, 230px, 38vh);
+  height: min(58vw, 230px, 38vh);
   border-radius: 50%;
   overflow: hidden;
   background: var(--card-2);
@@ -590,9 +592,9 @@ to {
 }
 
 .song-title {
-  margin-top: 26px;
+  margin-top: 18px;
   text-align: center;
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -611,9 +613,9 @@ to {
 
 .lyrics-wrap {
   position: relative;
-  flex: 1;
-  min-height: 0;
-  margin-top: 20px;
+  flex: 1 1 96px;
+  min-height: 96px;
+  margin-top: 12px;
   display: flex;
   flex-direction: column;
 }
@@ -773,7 +775,7 @@ to {
 }
 
 .progress-wrap {
-  margin-top: 14px;
+  margin-top: 10px;
 }
 
 .progress {
@@ -810,7 +812,7 @@ to {
 .time-row {
   display: flex;
   justify-content: space-between;
-  margin-top: 8px;
+  margin-top: 6px;
   color: var(--text-3);
   font-size: 11px;
 }
@@ -819,13 +821,13 @@ to {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 34px;
-  margin-top: 20px;
+  gap: 28px;
+  margin-top: 12px;
 }
 
 .ctrl {
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -838,8 +840,8 @@ to {
 }
 
 .play-btn {
-  width: 66px;
-  height: 66px;
+  width: 60px;
+  height: 60px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -857,12 +859,12 @@ to {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 12px;
+  margin-top: 8px;
 }
 
 .bottom-row button {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -879,10 +881,24 @@ to {
   height: 20px;
 }
 
+.bottom-row button.mode-btn {
+  width: auto;
+  min-width: 76px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--card);
+}
+
+.mode-btn span {
+  margin-left: 5px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
 .bottom-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
 }
 
 .bottom-actions button.liked {
@@ -899,6 +915,220 @@ to {
   color: var(--primary);
 }
 
+@media (max-height: 760px) {
+  .player {
+    padding: calc(8px + var(--safe-top)) 18px calc(16px + var(--safe-bottom));
+  }
+
+  .player-top .icon-btn,
+  .top-spacer {
+    width: 34px;
+    height: 34px;
+  }
+
+  .drag-handle {
+    width: 32px;
+    height: 4px;
+    margin: 2px auto 0;
+  }
+
+  .art-wrap {
+    margin-top: 6px;
+  }
+
+  .art {
+    width: 34vh;
+    height: 34vh;
+    max-width: 180px;
+    max-height: 180px;
+    width: min(34vh, 180px);
+    height: min(34vh, 180px);
+  }
+
+  .song-title {
+    margin-top: 8px;
+    font-size: 17px;
+  }
+
+  .song-sub {
+    margin-top: 2px;
+    font-size: 11px;
+  }
+
+  .lyrics-wrap {
+    flex-basis: 64px;
+    min-height: 64px;
+    margin-top: 6px;
+  }
+
+  .lyric-line {
+    padding: 4px 0;
+    font-size: 13px;
+  }
+
+  .lyric-line.active {
+    font-size: 15px;
+  }
+
+  .lyric-empty {
+    margin-top: 12px;
+  }
+
+  .progress-wrap {
+    margin-top: 6px;
+  }
+
+  .time-row {
+    margin-top: 4px;
+  }
+
+  .controls {
+    gap: 22px;
+    margin-top: 6px;
+  }
+
+  .ctrl {
+    width: 40px;
+    height: 40px;
+  }
+
+  .ctrl svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .play-btn {
+    width: 54px;
+    height: 54px;
+  }
+
+  .play-btn svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .bottom-row {
+    margin-top: 4px;
+  }
+
+  .bottom-row button {
+    width: 34px;
+    height: 34px;
+  }
+
+  .bottom-row svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .bottom-row button.mode-btn {
+    min-width: 70px;
+    padding: 0 8px;
+  }
+}
+
+@media (max-height: 560px) {
+  .player {
+    padding: calc(6px + var(--safe-top)) 16px calc(12px + var(--safe-bottom));
+  }
+
+  .drag-handle {
+    width: 28px;
+    height: 3px;
+    margin: 1px auto 0;
+  }
+
+  .art-wrap {
+    margin-top: 3px;
+  }
+
+  .art {
+    width: 31vh;
+    height: 31vh;
+    max-width: 150px;
+    max-height: 150px;
+    width: min(31vh, 150px);
+    height: min(31vh, 150px);
+  }
+
+  .song-title {
+    margin-top: 5px;
+    font-size: 16px;
+  }
+
+  .song-sub {
+    margin-top: 1px;
+    font-size: 10px;
+  }
+
+  .lyrics-wrap {
+    flex-basis: 48px;
+    min-height: 48px;
+    margin-top: 4px;
+  }
+
+  .lyric-line {
+    padding: 3px 0;
+    font-size: 12px;
+  }
+
+  .lyric-line.active {
+    font-size: 14px;
+  }
+
+  .progress-wrap {
+    margin-top: 4px;
+  }
+
+  .time-row {
+    margin-top: 2px;
+    font-size: 10px;
+  }
+
+  .controls {
+    gap: 18px;
+    margin-top: 4px;
+  }
+
+  .ctrl {
+    width: 36px;
+    height: 36px;
+  }
+
+  .play-btn {
+    width: 48px;
+    height: 48px;
+  }
+
+  .play-btn svg {
+    width: 25px;
+    height: 25px;
+  }
+
+  .bottom-row {
+    margin-top: 2px;
+  }
+
+  .bottom-row button {
+    width: 32px;
+    height: 32px;
+  }
+
+  .bottom-row svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .bottom-row button.mode-btn {
+    min-width: 64px;
+    padding: 0 7px;
+  }
+
+  .mode-btn span {
+    font-size: 10px;
+  }
+}
+
 @media (max-height: 520px) {
   .player.lyric-full .lyric-line {
     padding: 5px 4px;
@@ -908,6 +1138,23 @@ to {
   .player.lyric-full .lyric-line.active,
   .player.lyric-full .lyric-line.preview {
     font-size: 18px;
+  }
+}
+
+@media (max-width: 380px) {
+  .bottom-row button {
+    width: 32px;
+    height: 32px;
+  }
+
+  .bottom-row button.mode-btn {
+    min-width: 66px;
+    padding: 0 6px;
+  }
+
+  .mode-btn span {
+    margin-left: 3px;
+    font-size: 10px;
   }
 }
 </style>
