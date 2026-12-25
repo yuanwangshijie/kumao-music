@@ -342,26 +342,17 @@ export function useLyricScrub(lyricBox) {
     }
   )
 
-  function onLyricBlankClick() {
+  function onLyricSurfaceClick() {
     if (consumeClickAfterDrag()) return
-    if (scrubVisible.value) {
-      cancelScrub()
-      nextTick(scrollActiveLyric)
+    if (fullLyric.value) {
+      if (scrubVisible.value) {
+        cancelScrub()
+        nextTick(scrollActiveLyric)
+      }
+      setFullLyric(false)
       return
     }
-    setFullLyric(!fullLyric.value)
-  }
-
-  function onLyricLineClick() {
-    if (consumeClickAfterDrag()) return
-    if (!fullLyric.value) {
-      setFullLyric(true)
-      return
-    }
-    if (scrubVisible.value) {
-      cancelScrub()
-      nextTick(scrollActiveLyric)
-    }
+    setFullLyric(true)
   }
 
 
@@ -410,8 +401,8 @@ export function useLyricScrub(lyricBox) {
     activeLyricIndex,
     scrubLabel,
     setFullLyric,
-    onLyricBlankClick,
-    onLyricLineClick,
+    onLyricSurfaceClick,
+    consumeClickAfterDrag,
     onLyricPointerDown,
     onLyricPointerMove,
     finishLyricPointer,

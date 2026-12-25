@@ -26,8 +26,8 @@ const {
   activeLyricIndex,
   scrubLabel,
   setFullLyric,
-  onLyricBlankClick,
-  onLyricLineClick,
+  onLyricSurfaceClick,
+  consumeClickAfterDrag,
   onLyricPointerDown,
   onLyricPointerMove,
   finishLyricPointer,
@@ -40,6 +40,7 @@ let dragStart = null
 let dragging = false
 let dragDelta = 0
 let dragTimer = null
+let suppressPlayerClickUntil = 0
 
 watch(
   () => Boolean(player.current),
@@ -115,7 +116,8 @@ function onTouchEnd() {
   }
   const elapsed = Math.max(1, Date.now() - (dragStart?.time || Date.now()))
   const velocity = dragDelta / elapsed
-  const close = dragDelta > 140 || (dragDelta > 90 && velocity > 0.55)
+  const close = !fullLyric.value && (dragDelta > 140 || (dragDelta > 90 && velocity > 0.55))
+  suppressPlayerClickUntil = Date.now() + 400
   dragging = false
   dragStart = null
   dragDelta = 0
@@ -127,10 +129,19 @@ function onTouchCancel() {
     dragStart = null
     return
   }
+  suppressPlayerClickUntil = Date.now() + 400
   dragging = false
   dragStart = null
   dragDelta = 0
   settleDrag(false)
+}
+
+function onFullLyricPlayerClick(event) {
+  if (!fullLyric.value || Date.now() < suppressPlayerClickUntil) return
+  const target = event.target
+  if (target?.closest?.('.lyrics, button, input')) return
+  if (consumeClickAfterDrag()) return
+  setFullLyric(false)
 }
 
 onMounted(() => {
@@ -198,6 +209,7 @@ const commentsOpen = ref(false)
     @touchmove="onTouchMove"
     @touchend="onTouchEnd"
     @touchcancel="onTouchCancel"
+    @click="onFullLyricPlayerClick"
   >
     <div
       class="player-bg"
@@ -242,7 +254,7 @@ const commentsOpen = ref(false)
       <div
         ref="lyricBox"
         class="lyrics"
-        @click.self="onLyricBlankClick"
+        @click="onLyricSurfaceClick"
         @pointerdown="onLyricPointerDown"
         @pointermove="onLyricPointerMove"
         @pointerup="finishLyricPointer"
@@ -260,7 +272,6 @@ const commentsOpen = ref(false)
           :data-index="i"
           class="lyric-line"
           :class="{ active: i === activeLyricIndex, preview: scrubVisible && i === previewLyricIndex }"
-          @click="onLyricLineClick"
         >
           {{ line.text }}
         </p>
