@@ -3,8 +3,10 @@ import assert from 'node:assert/strict'
 import { canCacheSong, isCacheRequestStale, selectEvictions } from '../src/services/offlinePolicy.js'
 import { playMedia } from '../src/services/mediaPlayback.js'
 import {
+  mergeUniqueSongs,
   nextSequentialIndex,
   resolveResumeTime,
+  shouldRefillQueue,
   shouldResumeTransientPause,
 } from '../src/services/playbackSession.js'
 import { nextThemeMode, resolveTheme, themeModeLabel } from '../src/services/themeMode.js'
@@ -66,6 +68,50 @@ test('车机切歌后的短暂暂停状态会恢复，真实暂停和过期状�
   assert.equal(shouldResumeTransientPause({ wantPlaying: true, guardUntil: 3000, now: 1000 }), true)
   assert.equal(shouldResumeTransientPause({ wantPlaying: false, guardUntil: 3000, now: 1000 }), false)
   assert.equal(shouldResumeTransientPause({ wantPlaying: true, guardUntil: 3000, now: 3000 }), false)
+})
+
+test('推荐续队会保留已有歌曲并过滤批次内重复项', () => {
+  const current = [{ hash: 'a' }, { hash: 'b' }]
+  const merged = mergeUniqueSongs(current, [
+    { hash: 'b' },
+    { hash: 'c' },
+    { hash: 'c' },
+    { hash: 'd' },
+  ])
+  assert.deepEqual(
+    merged.map((song) => song.hash),
+    ['a', 'b', 'c', 'd']
+  )
+  assert.deepEqual(
+    current.map((song) => song.hash),
+    ['a', 'b']
+  )
+})
+
+test('推荐续队会同时判断列表顺序与随机顺序的剩余歌曲', () => {
+  assert.equal(shouldRefillQueue({ queueLength: 5, index: 4, mode: 'single' }), false)
+  assert.equal(shouldRefillQueue({ queueLength: 5, index: 1, mode: 'list' }), false)
+  assert.equal(shouldRefillQueue({ queueLength: 5, index: 3, mode: 'list' }), true)
+  assert.equal(
+    shouldRefillQueue({
+      queueLength: 5,
+      index: 0,
+      mode: 'shuffle',
+      shuffleOrder: ['a', 'b', 'c', 'd', 'e'],
+      currentHash: 'c',
+    }),
+    true
+  )
+  assert.equal(
+    shouldRefillQueue({
+      queueLength: 5,
+      index: 0,
+      mode: 'shuffle',
+      shuffleOrder: ['a', 'b', 'c', 'd', 'e'],
+      currentHash: 'b',
+    }),
+    false
+  )
 })
 
 test('旧浏览器 play() 返回 undefined 或直接抛错时不中断后续流程', async () => {

@@ -4,11 +4,13 @@ import { cacheSong, getOffline } from './offline'
 import { showToast } from './toast'
 import { fixImg } from './utils'
 import { CONFIG, mediaProxyUrl } from './config'
-import { buildShuffleOrder, nextCycleOrder } from './services/playOrder.js'
+import { buildShuffleOrder, nextCycleOrder, shuffleArray } from './services/playOrder.js'
 import { playMedia } from './services/mediaPlayback.js'
 import {
+  mergeUniqueSongs,
   nextSequentialIndex,
   resolveResumeTime,
+  shouldRefillQueue,
   shouldResumeTransientPause,
 } from './services/playbackSession.js'
 import { evaluatePlaybackHealth } from './services/playbackWatchdog.js'
@@ -30,6 +32,7 @@ export const player = reactive({
   lyric: [],
   lyricIndex: -1,
   mode: 'list',
+  queueRefill: null,
   rate: Number(localStorage.getItem('kg_rate')) || 1,
   get current() {
     return this.queue[this.index] || null
@@ -46,6 +49,8 @@ let retryPlaybackListener = null
 let lastMediaAction = ''
 let lastMediaActionAt = 0
 let lastSave = 0
+let refillSeq = 0
+let refillLoading = false
 let shuffleOrder = []
 let shufflePos = -1
 let shuffleHistory = []
@@ -54,6 +59,7 @@ const STALL_CHECK_INTERVAL = 2500
 const STALL_THRESHOLD = 6000
 const MAX_RECOVER_ATTEMPTS = 2
 const TRANSIENT_PLAYBACK_GUARD = 3000
+const QUEUE_REFILL_REMAINING = 2
 let watchdogTimer = null
 let lastProgressAt = Date.now()
 let lastProgressTime = -1
@@ -117,6 +123,7 @@ function saveState() {
         queue: player.queue,
         index: player.index,
         mode: player.mode,
+        queueRefill: player.queueRefill,
         shuffleOrder,
         shufflePos,
         shuffleHistory,
@@ -148,6 +155,7 @@ function restoreState() {
     const rawIndex = Number.isInteger(saved.index) ? saved.index : 0
     player.index = Math.min(Math.max(rawIndex, 0), saved.queue.length - 1)
     player.mode = MODES.includes(saved.mode) ? saved.mode : 'list'
+    player.queueRefill = normalizeQueueRefill(saved.queueRefill)
     restoreShuffleState(saved)
     const song = player.current || saved.song
     let savedTime = Number(saved.time) || 0
@@ -621,6 +629,7 @@ async function load(index, autoplay = true, resume = null) {
     if (!player.lyric.length) loadLyric(song, token)
     saveState()
     saveProgress()
+    maybeRefillQueue()
   } catch (error) {
     if (token === seq) {
       const offline =
@@ -644,7 +653,79 @@ async function load(index, autoplay = true, resume = null) {
   }
 }
 
-export async function playList(songs, index = 0) {
+function normalizeQueueRefill(value) {
+  if (!value || typeof value !== 'object') return null
+  const rawTagid = value.tagid
+  const tagid = rawTagid === null || rawTagid === undefined ? null : Number(rawTagid)
+  if (tagid !== null && !Number.isFinite(tagid)) return null
+  return {
+    aiPage: Math.max(1, Math.trunc(Number(value.aiPage) || 1)),
+    tagid,
+    radioMode: value.radioMode === 'small' ? 'small' : 'normal',
+  }
+}
+
+function refillRequest(meta) {
+  if (meta.tagid === null) {
+    const page = meta.aiPage + 1
+    return api.aiFreeRecommend(page, 10).then((result) => ({ ...result, page }))
+  }
+  if (meta.tagid > 0) return api.aiFreeSceneSongs(meta.tagid, 10)
+  return api.aiFreeRadioSongs(meta.radioMode === 'small' ? 'small' : 'normal')
+}
+
+function settleRequest(request) {
+  return request.then(
+    (value) => ({ ok: true, value }),
+    () => ({ ok: false, value: null })
+  )
+}
+
+async function refillQueue() {
+  const meta = player.queueRefill
+  if (!meta || refillLoading || (typeof navigator !== 'undefined' && navigator.onLine === false)) return
+  const token = refillSeq
+  refillLoading = true
+  try {
+    const [ai, discover] = await Promise.all([
+      settleRequest(refillRequest(meta)),
+      settleRequest(api.homeDiscover(4)),
+    ])
+    if (token !== refillSeq || player.queueRefill !== meta) return
+    if (ai.ok && ai.value.page) meta.aiPage = ai.value.page
+    const incoming = [
+      ...(ai.ok && Array.isArray(ai.value.songs) ? ai.value.songs : []),
+      ...(discover.ok && Array.isArray(discover.value) ? discover.value : []),
+    ]
+    const queue = mergeUniqueSongs(player.queue, incoming)
+    if (queue.length === player.queue.length) return
+    const fresh = queue.slice(player.queue.length)
+    player.queue = [...player.queue, ...(player.mode === 'shuffle' ? shuffleArray(fresh) : fresh)]
+    syncShuffleOrder()
+    saveState()
+  } finally {
+    if (token === refillSeq) refillLoading = false
+  }
+}
+
+function maybeRefillQueue() {
+  if (!player.queueRefill || refillLoading) return
+  if (player.mode === 'shuffle') syncShuffleOrder()
+  if (
+    shouldRefillQueue({
+      queueLength: player.queue.length,
+      index: player.index,
+      mode: player.mode,
+      shuffleOrder,
+      currentHash: player.current?.hash,
+      threshold: QUEUE_REFILL_REMAINING,
+    })
+  ) {
+    refillQueue()
+  }
+}
+
+export async function playList(songs, index = 0, options = {}) {
   if (!songs?.length) return
   resetRecovery()
   const list = songs.map((s) => ({ ...s }))
@@ -657,6 +738,9 @@ export async function playList(songs, index = 0) {
     }
   }
   player.queue = list
+  refillSeq += 1
+  refillLoading = false
+  player.queueRefill = normalizeQueueRefill(options.queueRefill)
   if (player.mode === 'shuffle') {
     startShuffle(list[target]?.hash)
   } else {
@@ -840,6 +924,8 @@ export function playAt(index) {
 
 function stopPlayback() {
   seq += 1
+  refillSeq += 1
+  refillLoading = false
   wantPlaying = false
   transientPlaybackUntil = 0
   mediaSwitchPending = false
@@ -855,6 +941,7 @@ function stopPlayback() {
   player.duration = 0
   player.lyric = []
   player.lyricIndex = -1
+  player.queueRefill = null
   audio.pause()
   audio.removeAttribute('src')
   audio.load()
@@ -883,6 +970,7 @@ export function moveInQueue(from, to) {
   }
   syncShuffleOrder()
   saveState()
+  maybeRefillQueue()
 }
 
 export function removeFromQueue(index) {
@@ -903,6 +991,7 @@ export function removeFromQueue(index) {
     syncShuffleOrder()
   }
   saveState()
+  maybeRefillQueue()
 }
 
 const RATES = [1, 1.25, 1.5, 2, 0.75]

@@ -60,7 +60,15 @@ function loadMore() {
 }
 
 function play(index) {
-  playList(songs.value, index)
+  playList(songs.value, index, { queueRefill: refillOptions() })
+}
+
+function refillOptions() {
+  return {
+    aiPage: current.value.tagid === null ? page.value : 1,
+    tagid: current.value.tagid,
+    radioMode: current.value.tagid === -1 ? 'normal' : 'small',
+  }
 }
 
 function shuffle(list) {
@@ -74,7 +82,7 @@ function shuffle(list) {
 
 function playAll() {
   if (!songs.value.length) return
-  playList(shuffle(songs.value), 0)
+  playList(shuffle(songs.value), 0, { queueRefill: refillOptions() })
   router.push('/player')
 }
 

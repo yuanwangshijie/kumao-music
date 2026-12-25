@@ -15,3 +15,24 @@ export function nextSequentialIndex(index, length) {
 export function shouldResumeTransientPause({ wantPlaying, guardUntil, now }) {
   return Boolean(wantPlaying && guardUntil > now)
 }
+
+export function mergeUniqueSongs(current, incoming) {
+  const seen = new Set()
+  const merged = []
+  for (const song of [...current, ...incoming]) {
+    if (!song?.hash || seen.has(song.hash)) continue
+    seen.add(song.hash)
+    merged.push(song)
+  }
+  return merged
+}
+
+export function shouldRefillQueue({ queueLength, index, mode, shuffleOrder, currentHash, threshold = 2 }) {
+  if (!queueLength || mode === 'single') return false
+  let remaining = queueLength - index - 1
+  if (mode === 'shuffle') {
+    const position = shuffleOrder.indexOf(currentHash)
+    remaining = position >= 0 ? shuffleOrder.length - position - 1 : remaining
+  }
+  return remaining >= 0 && remaining <= threshold
+}

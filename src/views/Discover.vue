@@ -67,6 +67,10 @@ async function loadDiscover() {
   }
 }
 
+function playDiscover(index) {
+  playList(discover.value, index, { queueRefill: { aiPage: 1, tagid: null } })
+}
+
 function openList(type, item) {
   router.push({ path: '/list', query: { type, id: item.id, title: item.title } })
 }
@@ -133,7 +137,7 @@ onMounted(async () => {
         </button>
       </div>
       <section class="discover-grid">
-        <div v-for="(song, i) in discover" :key="song.hash" class="grid-card" @click="playList(discover, i)">
+        <div v-for="(song, i) in discover" :key="song.hash" class="grid-card" @click="playDiscover(i)">
           <img v-if="song.cover" class="grid-cover" :src="fixImg(song.cover)" alt="" />
           <div v-else class="grid-cover grid-cover-fallback">♪</div>
           <div class="grid-name">{{ song.name }}</div>
