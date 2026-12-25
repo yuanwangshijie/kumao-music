@@ -90,25 +90,25 @@ test('推荐续队会保留已有歌曲并过滤批次内重复项', () => {
 
 test('推荐续队会同时判断列表顺序与随机顺序的剩余歌曲', () => {
   assert.equal(shouldRefillQueue({ queueLength: 5, index: 4, mode: 'single' }), false)
-  assert.equal(shouldRefillQueue({ queueLength: 5, index: 1, mode: 'list' }), false)
-  assert.equal(shouldRefillQueue({ queueLength: 5, index: 3, mode: 'list' }), true)
+  assert.equal(shouldRefillQueue({ queueLength: 8, index: 2, mode: 'list' }), false)
+  assert.equal(shouldRefillQueue({ queueLength: 8, index: 3, mode: 'list' }), true)
   assert.equal(
     shouldRefillQueue({
-      queueLength: 5,
+      queueLength: 8,
       index: 0,
       mode: 'shuffle',
-      shuffleOrder: ['a', 'b', 'c', 'd', 'e'],
-      currentHash: 'c',
+      shuffleOrder: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
+      currentHash: 'd',
     }),
     true
   )
   assert.equal(
     shouldRefillQueue({
-      queueLength: 5,
+      queueLength: 8,
       index: 0,
       mode: 'shuffle',
-      shuffleOrder: ['a', 'b', 'c', 'd', 'e'],
-      currentHash: 'b',
+      shuffleOrder: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
+      currentHash: 'c',
     }),
     false
   )
@@ -145,7 +145,13 @@ test('主题模式循环与解析', () => {
   assert.equal(themeModeLabel('unknown'), '跟随系统')
 })
 
-import { buildShuffleOrder, nextCycleOrder, shuffleArray } from '../src/services/playOrder.js'
+import {
+  buildShuffleOrder,
+  mergeShuffleFuture,
+  nextCycleOrder,
+  shuffleArray,
+  trimPlayedOrder,
+} from '../src/services/playOrder.js'
 
 function seeded(values) {
   let i = 0
@@ -174,6 +180,21 @@ test('nextCycleOrder 新一轮首曲不与上一轮末曲相同', () => {
     assert.notEqual(order[0], 'a')
     assert.deepEqual([...order].sort(), ['a', 'b', 'c'])
   }
+})
+
+test('mergeShuffleFuture 保留历史并统一重排未播放与新歌', () => {
+  const order = mergeShuffleFuture(['a', 'b', 'c', 'd'], 'b', ['c', 'e', 'f'], () => 0.25)
+  assert.deepEqual(order.slice(0, 2), ['a', 'b'])
+  assert.equal(order.length, 6)
+  assert.equal(new Set(order).size, 6)
+  assert.deepEqual([...order.slice(2)].sort(), ['c', 'd', 'e', 'f'])
+})
+
+test('trimPlayedOrder 只裁掉超过上限的播放历史', () => {
+  const result = trimPlayedOrder(['a', 'b', 'c', 'd', 'e', 'f', 'g'], 'g', 3)
+  assert.deepEqual(result.removed, ['a', 'b', 'c'])
+  assert.deepEqual(result.order, ['d', 'e', 'f', 'g'])
+  assert.deepEqual(trimPlayedOrder(['a', 'b'], 'b', 3).removed, [])
 })
 
 import { evaluatePlaybackHealth } from '../src/services/playbackWatchdog.js'

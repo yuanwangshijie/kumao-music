@@ -472,12 +472,22 @@ export const api = {
       isEnd: j.data?.is_end === 1,
     })),
 
-  aiFreeRadioSongs: (mode = 'normal') =>
-    request('/ai/free/radio/song', { method: 'POST', body: { mode, action: 'login' } }).then(
-      (j) => ({
-        songs: (j.data?.song_list || []).map(toSong).filter((s) => s.hash),
-      })
-    ),
+  aiFreeRadioSongs: (mode = 'normal', options = {}) => {
+    const action = options.action === 'play' ? 'play' : 'login'
+    const body = { mode, action }
+    if (action === 'play') {
+      body.hash = options.hash || ''
+      body.songid = options.songid || 0
+      body.playtime = Math.max(0, Math.floor(Number(options.playtime) || 0))
+      body.remain_songcnt = Math.max(0, Math.floor(Number(options.remainSongCount) || 0))
+      if (options.curMark) body.cur_mark = options.curMark
+      if (options.isOverplay) body.is_overplay = 1
+    }
+    return request('/ai/free/radio/song', { method: 'POST', body }).then((j) => ({
+      songs: (j.data?.song_list || []).map(toSong).filter((s) => s.hash),
+      curMark: j.data?.cur_mark || '',
+    }))
+  },
 
   signIn: () => request('/youth/vip', { method: 'POST' }),
   dayVip: () => request('/youth/day/vip', { method: 'POST', params: { receive_day: todayKey() } }),

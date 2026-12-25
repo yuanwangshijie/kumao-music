@@ -4,7 +4,12 @@ import { cacheSong, getOffline } from './offline'
 import { showToast } from './toast'
 import { fixImg } from './utils'
 import { CONFIG, mediaProxyUrl } from './config'
-import { buildShuffleOrder, nextCycleOrder, shuffleArray } from './services/playOrder.js'
+import {
+  buildShuffleOrder,
+  mergeShuffleFuture,
+  nextCycleOrder,
+  trimPlayedOrder,
+} from './services/playOrder.js'
 import { playMedia } from './services/mediaPlayback.js'
 import {
   mergeUniqueSongs,
@@ -50,7 +55,8 @@ let lastMediaAction = ''
 let lastMediaActionAt = 0
 let lastSave = 0
 let refillSeq = 0
-let refillLoading = false
+let refillPromise = null
+let refillRetryAt = 0
 let shuffleOrder = []
 let shufflePos = -1
 let shuffleHistory = []
@@ -59,7 +65,9 @@ const STALL_CHECK_INTERVAL = 2500
 const STALL_THRESHOLD = 6000
 const MAX_RECOVER_ATTEMPTS = 2
 const TRANSIENT_PLAYBACK_GUARD = 3000
-const QUEUE_REFILL_REMAINING = 2
+const QUEUE_REFILL_REMAINING = 4
+const RECOMMENDED_HISTORY_LIMIT = 50
+const REFILL_RETRY_DELAYS = [0, 2000, 5000]
 let watchdogTimer = null
 let lastProgressAt = Date.now()
 let lastProgressTime = -1
@@ -157,6 +165,7 @@ function restoreState() {
     player.mode = MODES.includes(saved.mode) ? saved.mode : 'list'
     player.queueRefill = normalizeQueueRefill(saved.queueRefill)
     restoreShuffleState(saved)
+    trimRecommendationQueue()
     const song = player.current || saved.song
     let savedTime = Number(saved.time) || 0
     try {
@@ -637,11 +646,14 @@ async function load(index, autoplay = true, resume = null) {
       if (offline) {
         mediaSwitchPending = false
         showToast('离线模式无法播放该歌曲，请联网后缓存')
-      } else if (auth.token && player.queue.length > 1 && autoSkipCount < Math.min(player.queue.length, CONFIG.maxAutoSkip)) {
+      } else if (
+        auth.token &&
+        (player.queue.length > 1 || player.queueRefill) &&
+        autoSkipCount < Math.min(Math.max(player.queue.length, 2), CONFIG.maxAutoSkip)
+      ) {
         autoSkipCount += 1
         showToast(`${error.message || '播放失败'}，已自动切到下一首`)
-        if (player.mode === 'shuffle') nextShuffle(song.hash)
-        else load(nextSequentialIndex(index, player.queue.length))
+        advanceToNext(index, song.hash)
       } else {
         mediaSwitchPending = false
         autoSkipCount = 0
@@ -662,6 +674,7 @@ function normalizeQueueRefill(value) {
     aiPage: Math.max(1, Math.trunc(Number(value.aiPage) || 1)),
     tagid,
     radioMode: value.radioMode === 'small' ? 'small' : 'normal',
+    radioCurMark: value.radioCurMark ? String(value.radioCurMark) : '',
   }
 }
 
@@ -671,34 +684,138 @@ function refillRequest(meta) {
     return api.aiFreeRecommend(page, 10).then((result) => ({ ...result, page }))
   }
   if (meta.tagid > 0) return api.aiFreeSceneSongs(meta.tagid, 10)
-  return api.aiFreeRadioSongs(meta.radioMode === 'small' ? 'small' : 'normal')
+  let song = player.current
+  let playtime = audio.currentTime || player.currentTime || 0
+  const previousHash = player.mode === 'shuffle' ? shuffleHistory[shuffleHistory.length - 1] : ''
+  const previous =
+    player.mode === 'shuffle'
+      ? player.queue.find((item) => item.hash === previousHash)
+      : player.index > 0
+        ? player.queue[player.index - 1]
+        : null
+  if (previous) {
+    song = previous
+    playtime = (previous.duration || 0) / 1000
+  }
+  return api.aiFreeRadioSongs(meta.radioMode === 'small' ? 'small' : 'normal', {
+    action: 'play',
+    hash: song?.hash || '',
+    songid: song?.trackId || song?.audioId || 0,
+    playtime,
+    remainSongCount: remainingQueueCount(),
+    curMark: meta.radioCurMark,
+  })
 }
 
-async function refillQueue() {
-  const meta = player.queueRefill
-  if (!meta || refillLoading || (typeof navigator !== 'undefined' && navigator.onLine === false)) return
-  const token = refillSeq
-  refillLoading = true
-  try {
-    const result = await refillRequest(meta)
-    if (token !== refillSeq || player.queueRefill !== meta) return
-    if (result.page) meta.aiPage = result.page
-    const incoming = Array.isArray(result.songs) ? result.songs : []
-    const queue = mergeUniqueSongs(player.queue, incoming)
-    if (queue.length === player.queue.length) return
-    const fresh = queue.slice(player.queue.length)
-    player.queue = [...player.queue, ...(player.mode === 'shuffle' ? shuffleArray(fresh) : fresh)]
+function remainingQueueCount() {
+  if (!player.queue.length) return 0
+  if (player.mode === 'shuffle') {
     syncShuffleOrder()
-    saveState()
-  } catch {
-    // 推荐获取失败时保留当前队列
-  } finally {
-    if (token === refillSeq) refillLoading = false
+    const position = shuffleOrder.indexOf(player.current?.hash)
+    if (position >= 0) return Math.max(0, shuffleOrder.length - position - 1)
   }
+  return Math.max(0, player.queue.length - player.index - 1)
+}
+
+function trimRecommendationQueue() {
+  const currentHash = player.current?.hash
+  if (!currentHash || !player.queueRefill) return
+  if (player.mode === 'shuffle') {
+    syncShuffleOrder()
+    const trimmed = trimPlayedOrder(shuffleOrder, currentHash, RECOMMENDED_HISTORY_LIMIT)
+    if (!trimmed.removed.length) return
+    const removed = new Set(trimmed.removed)
+    shuffleOrder = trimmed.order
+    shufflePos = shuffleOrder.indexOf(currentHash)
+    shuffleHistory = shuffleHistory.filter((hash) => !removed.has(hash))
+    player.queue = player.queue.filter((song) => !removed.has(song.hash))
+    const index = indexOfHash(currentHash)
+    if (index >= 0) player.index = index
+    return
+  }
+  const removeCount = Math.max(0, player.index - RECOMMENDED_HISTORY_LIMIT)
+  if (!removeCount) return
+  player.queue.splice(0, removeCount)
+  player.index -= removeCount
+}
+
+function appendRecommendedSongs(incoming) {
+  const queue = mergeUniqueSongs(player.queue, incoming)
+  const added = queue.length - player.queue.length
+  if (!added) return 0
+  const fresh = queue.slice(player.queue.length)
+  const currentHash = player.current?.hash
+  if (player.mode === 'shuffle') {
+    syncShuffleOrder()
+    shuffleOrder = mergeShuffleFuture(
+      shuffleOrder,
+      currentHash,
+      fresh.map((song) => song.hash)
+    )
+    shufflePos = shuffleOrder.indexOf(currentHash)
+  }
+  player.queue = [...player.queue, ...fresh]
+  if (player.mode === 'shuffle') syncShuffleOrder()
+  trimRecommendationQueue()
+  saveState()
+  return added
+}
+
+function wait(ms) {
+  return ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve()
+}
+
+async function performRefill(token, meta) {
+  for (const delay of REFILL_RETRY_DELAYS) {
+    await wait(delay)
+    if (token !== refillSeq || player.queueRefill !== meta) {
+      return { ok: false, added: 0, cancelled: true }
+    }
+    try {
+      const result = await refillRequest(meta)
+      if (token !== refillSeq || player.queueRefill !== meta) {
+        return { ok: false, added: 0, cancelled: true }
+      }
+      if (result.page) meta.aiPage = result.page
+      if (result.curMark) meta.radioCurMark = result.curMark
+      const added = appendRecommendedSongs(Array.isArray(result.songs) ? result.songs : [])
+      if (added) return { ok: true, added }
+    } catch {
+      // 失败后按重试间隔继续
+    }
+  }
+  return { ok: false, added: 0 }
+}
+
+function refillQueue() {
+  const meta = player.queueRefill
+  if (!meta || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+    return Promise.resolve({ ok: false, added: 0 })
+  }
+  if (refillPromise) return refillPromise
+  const token = refillSeq
+  const task = performRefill(token, meta)
+  refillPromise = task.then(
+    (result) => {
+      if (token === refillSeq) {
+        refillPromise = null
+        refillRetryAt = result.ok ? 0 : Date.now() + 15000
+      }
+      return result
+    },
+    () => {
+      if (token === refillSeq) {
+        refillPromise = null
+        refillRetryAt = Date.now() + 15000
+      }
+      return { ok: false, added: 0 }
+    }
+  )
+  return refillPromise
 }
 
 function maybeRefillQueue() {
-  if (!player.queueRefill || refillLoading) return
+  if (!player.queueRefill || refillPromise || Date.now() < refillRetryAt) return
   if (player.mode === 'shuffle') syncShuffleOrder()
   if (
     shouldRefillQueue({
@@ -728,7 +845,8 @@ export async function playList(songs, index = 0, options = {}) {
   }
   player.queue = list
   refillSeq += 1
-  refillLoading = false
+  refillPromise = null
+  refillRetryAt = 0
   player.queueRefill = normalizeQueueRefill(options.queueRefill)
   if (player.mode === 'shuffle') {
     startShuffle(list[target]?.hash)
@@ -882,11 +1000,65 @@ function prevShuffle() {
   load(index)
 }
 
+function isRecommendationEnd(index, fromHash) {
+  if (!player.queueRefill) return false
+  if (player.mode === 'shuffle') {
+    syncShuffleOrder()
+    const position = shuffleOrder.indexOf(fromHash)
+    return position < 0 || position >= shuffleOrder.length - 1
+  }
+  return index >= player.queue.length - 1
+}
+
+async function advanceRecommendationQueue(fromHash) {
+  const meta = player.queueRefill
+  const playbackToken = seq
+  const refillToken = refillSeq
+  player.loading = true
+  const result = await refillQueue()
+  if (playbackToken !== seq || refillToken !== refillSeq || player.queueRefill !== meta) return false
+  if (!result.ok || !result.added) {
+    player.loading = false
+    showToast('AI 推荐获取失败，请稍后重试')
+    return false
+  }
+  if (player.mode === 'shuffle') {
+    syncShuffleOrder()
+    const position = shuffleOrder.indexOf(fromHash)
+    if (position >= 0 && position < shuffleOrder.length - 1) {
+      const nextIndex = indexOfHash(shuffleOrder[position + 1])
+      if (nextIndex >= 0) {
+        pushShuffleHistory(fromHash)
+        shufflePos = position + 1
+        load(nextIndex)
+        return true
+      }
+    }
+  } else {
+    const currentIndex = indexOfHash(fromHash)
+    if (currentIndex >= 0 && currentIndex + 1 < player.queue.length) {
+      load(currentIndex + 1)
+      return true
+    }
+  }
+  player.loading = false
+  showToast('AI 推荐已补充，但未能找到下一首')
+  return false
+}
+
+function advanceToNext(index, fromHash) {
+  if (isRecommendationEnd(index, fromHash)) {
+    advanceRecommendationQueue(fromHash)
+    return
+  }
+  if (player.mode === 'shuffle') nextShuffle(fromHash)
+  else load(nextSequentialIndex(index, player.queue.length))
+}
+
 export function next() {
   if (!player.queue.length) return
   resetRecovery()
-  if (player.mode === 'shuffle') nextShuffle()
-  else load((player.index + 1) % player.queue.length)
+  advanceToNext(player.index, player.current?.hash)
 }
 
 export function prev() {
@@ -914,7 +1086,8 @@ export function playAt(index) {
 function stopPlayback() {
   seq += 1
   refillSeq += 1
-  refillLoading = false
+  refillPromise = null
+  refillRetryAt = 0
   wantPlaying = false
   transientPlaybackUntil = 0
   mediaSwitchPending = false

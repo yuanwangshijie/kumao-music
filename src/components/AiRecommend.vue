@@ -9,6 +9,7 @@ const scenes = ref([])
 const current = ref({ id: 'default', name: '默认', tagid: null })
 const songs = ref([])
 const page = ref(1)
+const radioCurMark = ref('')
 const loading = ref(false)
 let loadSeq = 0
 
@@ -17,19 +18,19 @@ async function load(nextBatch = false) {
   loading.value = true
   try {
     let result
+    let pageNo = 1
     if (current.value.tagid === null) {
-      const pageNo = nextBatch ? page.value + 1 : 1
+      pageNo = nextBatch ? page.value + 1 : 1
       result = await api.aiFreeRecommend(pageNo, 10)
-      page.value = pageNo
     } else if (current.value.tagid > 0) {
       result = await api.aiFreeSceneSongs(current.value.tagid)
-      page.value = 1
     } else {
       result = await api.aiFreeRadioSongs(current.value.tagid === -1 ? 'normal' : 'small')
-      page.value = 1
     }
     if (seq !== loadSeq) return
+    page.value = pageNo
     songs.value = result.songs
+    radioCurMark.value = current.value.tagid < 0 ? result.curMark || '' : ''
   } catch (error) {
     if (seq === loadSeq && !error.offline) showToast(error.message)
   } finally {
@@ -52,6 +53,7 @@ function refillOptions() {
     aiPage: page.value,
     tagid: current.value.tagid,
     radioMode: current.value.tagid === -1 ? 'normal' : 'small',
+    radioCurMark: radioCurMark.value,
   }
 }
 
