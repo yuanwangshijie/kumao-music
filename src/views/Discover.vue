@@ -59,7 +59,7 @@ function goSearch() {
 async function loadDiscover() {
   batchLoading.value = true
   try {
-    discover.value = await api.homeDiscover(4)
+    discover.value = await api.homeDiscover(8)
   } catch (error) {
     if (!error.offline) showToast(error.message)
   } finally {

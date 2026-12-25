@@ -689,7 +689,7 @@ async function refillQueue() {
   try {
     const [ai, discover] = await Promise.all([
       settleRequest(refillRequest(meta)),
-      settleRequest(api.homeDiscover(4)),
+      settleRequest(api.homeDiscover(8)),
     ])
     if (token !== refillSeq || player.queueRefill !== meta) return
     if (ai.ok && ai.value.page) meta.aiPage = ai.value.page
