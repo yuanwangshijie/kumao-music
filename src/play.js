@@ -561,7 +561,7 @@ async function loadLyric(song, token, attempt = 0) {
   }
 }
 
-async function load(index, autoplay = true, resume = null) {
+async function load(index, autoplay = true, resume = null, allowRefill = true) {
   if (index < 0 || index >= player.queue.length) return
   const token = ++seq
   const song = player.queue[index]
@@ -642,7 +642,7 @@ async function load(index, autoplay = true, resume = null) {
     if (!player.lyric.length) loadLyric(song, token)
     saveState()
     saveProgress()
-    maybeRefillQueue()
+    if (allowRefill) maybeRefillQueue()
   } catch (error) {
     if (token === seq) {
       const offline =
@@ -859,7 +859,7 @@ export async function playList(songs, index = 0, options = {}) {
     shufflePos = -1
     shuffleHistory = []
   }
-  load(target)
+  load(target, true, null, false)
 }
 
 export function playSong(song) {
