@@ -5,10 +5,11 @@ import { showToast } from './toast'
 import { fixImg } from './utils'
 import { CONFIG, mediaProxyUrl } from './config'
 import {
+  appendShuffleBatch,
   buildShuffleOrder,
-  mergeShuffleFuture,
   nextCycleOrder,
   orderQueueSongs,
+  queueWindow,
   trimPlayedOrder,
 } from './services/playOrder.js'
 import { playMedia } from './services/mediaPlayback.js'
@@ -44,7 +45,11 @@ export const player = reactive({
     return this.queue[this.index] || null
   },
   get displayQueue() {
-    return this.mode === 'shuffle' ? orderQueueSongs(this.queue, shuffleOrder) : this.queue
+    const ordered =
+      this.mode === 'shuffle' ? orderQueueSongs(this.queue, shuffleOrder) : this.queue
+    return this.queueRefill
+      ? queueWindow(ordered, this.current?.hash, RECOMMENDED_VISIBLE_COUNT)
+      : ordered
   },
 })
 
@@ -69,7 +74,8 @@ const STALL_CHECK_INTERVAL = 2500
 const STALL_THRESHOLD = 6000
 const MAX_RECOVER_ATTEMPTS = 2
 const TRANSIENT_PLAYBACK_GUARD = 3000
-const QUEUE_REFILL_REMAINING = 2
+const QUEUE_REFILL_REMAINING = 4
+const RECOMMENDED_VISIBLE_COUNT = 5
 const RECOMMENDED_HISTORY_LIMIT = 50
 const REFILL_RETRY_DELAYS = [0, 2000, 5000]
 let watchdogTimer = null
@@ -561,7 +567,7 @@ async function loadLyric(song, token, attempt = 0) {
   }
 }
 
-async function load(index, autoplay = true, resume = null, allowRefill = true) {
+async function load(index, autoplay = true, resume = null) {
   if (index < 0 || index >= player.queue.length) return
   const token = ++seq
   const song = player.queue[index]
@@ -642,7 +648,7 @@ async function load(index, autoplay = true, resume = null, allowRefill = true) {
     if (!player.lyric.length) loadLyric(song, token)
     saveState()
     saveProgress()
-    if (allowRefill) maybeRefillQueue()
+    maybeRefillQueue()
   } catch (error) {
     if (token === seq) {
       const offline =
@@ -751,9 +757,8 @@ function appendRecommendedSongs(incoming) {
   const currentHash = player.current?.hash
   if (player.mode === 'shuffle') {
     syncShuffleOrder()
-    shuffleOrder = mergeShuffleFuture(
+    shuffleOrder = appendShuffleBatch(
       shuffleOrder,
-      currentHash,
       fresh.map((song) => song.hash)
     )
     shufflePos = shuffleOrder.indexOf(currentHash)
@@ -859,7 +864,7 @@ export async function playList(songs, index = 0, options = {}) {
     shufflePos = -1
     shuffleHistory = []
   }
-  load(target, true, null, false)
+  load(target)
 }
 
 export function playSong(song) {

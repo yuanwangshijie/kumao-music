@@ -24,18 +24,15 @@ export function nextCycleOrder(hashes, lastHash, rng = Math.random) {
   return order
 }
 
-export function mergeShuffleFuture(order, currentHash, incoming, rng = Math.random) {
-  const currentPosition = order.indexOf(currentHash)
-  if (currentPosition < 0) return Array.from(new Set([...order, ...incoming]))
-  const prefix = order.slice(0, currentPosition + 1)
-  const seen = new Set(prefix)
-  const future = []
-  for (const hash of [...order.slice(currentPosition + 1), ...incoming]) {
+export function appendShuffleBatch(order, incoming, rng = Math.random) {
+  const seen = new Set(order)
+  const fresh = []
+  for (const hash of incoming) {
     if (!hash || seen.has(hash)) continue
     seen.add(hash)
-    future.push(hash)
+    fresh.push(hash)
   }
-  return [...prefix, ...shuffleArray(future, rng)]
+  return [...order, ...shuffleArray(fresh, rng)]
 }
 
 export function trimPlayedOrder(order, currentHash, historyLimit = 50) {
@@ -55,4 +52,10 @@ export function orderQueueSongs(songs, order) {
     if (!included.has(song.hash)) ordered.push(song)
   }
   return ordered
+}
+
+export function queueWindow(songs, currentHash, limit = 5) {
+  const position = songs.findIndex((song) => song.hash === currentHash)
+  const start = position >= 0 ? position : 0
+  return songs.slice(start, start + Math.max(0, limit))
 }

@@ -89,17 +89,17 @@ test('推荐续队会保留已有歌曲并过滤批次内重复项', () => {
 })
 
 test('推荐续队会同时判断列表顺序与随机顺序的剩余歌曲', () => {
-  assert.equal(shouldRefillQueue({ queueLength: 5, index: 0, mode: 'list' }), false)
+  assert.equal(shouldRefillQueue({ queueLength: 5, index: 0, mode: 'list' }), true)
   assert.equal(shouldRefillQueue({ queueLength: 5, index: 4, mode: 'single' }), false)
-  assert.equal(shouldRefillQueue({ queueLength: 8, index: 4, mode: 'list' }), false)
-  assert.equal(shouldRefillQueue({ queueLength: 8, index: 5, mode: 'list' }), true)
+  assert.equal(shouldRefillQueue({ queueLength: 8, index: 2, mode: 'list' }), false)
+  assert.equal(shouldRefillQueue({ queueLength: 8, index: 3, mode: 'list' }), true)
   assert.equal(
     shouldRefillQueue({
       queueLength: 8,
       index: 0,
       mode: 'shuffle',
       shuffleOrder: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
-      currentHash: 'f',
+      currentHash: 'e',
     }),
     true
   )
@@ -109,7 +109,7 @@ test('推荐续队会同时判断列表顺序与随机顺序的剩余歌曲', ()
       index: 0,
       mode: 'shuffle',
       shuffleOrder: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
-      currentHash: 'e',
+      currentHash: 'c',
     }),
     false
   )
@@ -147,10 +147,11 @@ test('主题模式循环与解析', () => {
 })
 
 import {
+  appendShuffleBatch,
   buildShuffleOrder,
-  mergeShuffleFuture,
   nextCycleOrder,
   orderQueueSongs,
+  queueWindow,
   shuffleArray,
   trimPlayedOrder,
 } from '../src/services/playOrder.js'
@@ -184,12 +185,12 @@ test('nextCycleOrder 新一轮首曲不与上一轮末曲相同', () => {
   }
 })
 
-test('mergeShuffleFuture 保留历史并统一重排未播放与新歌', () => {
-  const order = mergeShuffleFuture(['a', 'b', 'c', 'd'], 'b', ['c', 'e', 'f'], () => 0.25)
+test('appendShuffleBatch 保持已有顺序并过滤新批次重复项', () => {
+  const order = appendShuffleBatch(['a', 'b'], ['b', 'c', 'd'], () => 0.25)
   assert.deepEqual(order.slice(0, 2), ['a', 'b'])
-  assert.equal(order.length, 6)
-  assert.equal(new Set(order).size, 6)
-  assert.deepEqual([...order.slice(2)].sort(), ['c', 'd', 'e', 'f'])
+  assert.equal(order.length, 4)
+  assert.equal(new Set(order).size, 4)
+  assert.deepEqual([...order.slice(2)].sort(), ['c', 'd'])
 })
 
 test('trimPlayedOrder 只裁掉超过上限的播放历史', () => {
@@ -205,6 +206,14 @@ test('orderQueueSongs 按实际随机顺序展示歌曲并保留遗漏项', () =
   assert.deepEqual(
     ordered.map((song) => song.hash),
     ['c', 'a', 'b']
+  )
+})
+
+test('queueWindow 只展示当前歌曲和后续 4 首', () => {
+  const songs = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((hash) => ({ hash }))
+  assert.deepEqual(
+    queueWindow(songs, 'c', 5).map((song) => song.hash),
+    ['c', 'd', 'e', 'f', 'g']
   )
 })
 

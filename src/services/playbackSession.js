@@ -27,7 +27,7 @@ export function mergeUniqueSongs(current, incoming) {
   return merged
 }
 
-export function shouldRefillQueue({ queueLength, index, mode, shuffleOrder, currentHash, threshold = 2 }) {
+export function shouldRefillQueue({ queueLength, index, mode, shuffleOrder, currentHash, threshold = 4 }) {
   if (!queueLength || mode === 'single') return false
   let remaining = queueLength - index - 1
   if (mode === 'shuffle') {
