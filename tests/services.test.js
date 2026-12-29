@@ -89,16 +89,17 @@ test('推荐续队会保留已有歌曲并过滤批次内重复项', () => {
 })
 
 test('推荐续队会同时判断列表顺序与随机顺序的剩余歌曲', () => {
+  assert.equal(shouldRefillQueue({ queueLength: 5, index: 0, mode: 'list' }), false)
   assert.equal(shouldRefillQueue({ queueLength: 5, index: 4, mode: 'single' }), false)
-  assert.equal(shouldRefillQueue({ queueLength: 8, index: 2, mode: 'list' }), false)
-  assert.equal(shouldRefillQueue({ queueLength: 8, index: 3, mode: 'list' }), true)
+  assert.equal(shouldRefillQueue({ queueLength: 8, index: 4, mode: 'list' }), false)
+  assert.equal(shouldRefillQueue({ queueLength: 8, index: 5, mode: 'list' }), true)
   assert.equal(
     shouldRefillQueue({
       queueLength: 8,
       index: 0,
       mode: 'shuffle',
       shuffleOrder: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
-      currentHash: 'd',
+      currentHash: 'f',
     }),
     true
   )
@@ -108,7 +109,7 @@ test('推荐续队会同时判断列表顺序与随机顺序的剩余歌曲', ()
       index: 0,
       mode: 'shuffle',
       shuffleOrder: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
-      currentHash: 'c',
+      currentHash: 'e',
     }),
     false
   )
