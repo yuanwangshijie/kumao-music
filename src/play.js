@@ -685,9 +685,9 @@ function normalizeQueueRefill(value) {
 function refillRequest(meta) {
   if (meta.tagid === null) {
     const page = meta.aiPage + 1
-    return api.aiFreeRecommend(page, 10).then((result) => ({ ...result, page }))
+    return api.aiFreeRecommend(page, 5).then((result) => ({ ...result, page }))
   }
-  if (meta.tagid > 0) return api.aiFreeSceneSongs(meta.tagid, 10)
+  if (meta.tagid > 0) return api.aiFreeSceneSongs(meta.tagid, 5)
   let song = player.current
   let playtime = audio.currentTime || player.currentTime || 0
   const previousHash = player.mode === 'shuffle' ? shuffleHistory[shuffleHistory.length - 1] : ''

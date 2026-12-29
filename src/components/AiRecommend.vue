@@ -21,9 +21,9 @@ async function load(nextBatch = false) {
     let pageNo = 1
     if (current.value.tagid === null) {
       pageNo = nextBatch ? page.value + 1 : 1
-      result = await api.aiFreeRecommend(pageNo, 10)
+      result = await api.aiFreeRecommend(pageNo, 5)
     } else if (current.value.tagid > 0) {
-      result = await api.aiFreeSceneSongs(current.value.tagid)
+      result = await api.aiFreeSceneSongs(current.value.tagid, 5)
     } else {
       result = await api.aiFreeRadioSongs(current.value.tagid === -1 ? 'normal' : 'small')
     }

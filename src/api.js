@@ -464,14 +464,14 @@ export const api = {
       }))
     ),
 
-  aiFreeRecommend: (page = 1, pagesize = 20) =>
+  aiFreeRecommend: (page = 1, pagesize = 5) =>
     request('/ai/free/recommend', { method: 'POST', body: { page, pagesize, source: 2 } }).then(
       (j) => ({
         songs: (j.data?.list || []).map(toSong).filter((s) => s.hash),
       })
     ),
 
-  aiFreeSceneSongs: (tagid, pagesize = 6) =>
+  aiFreeSceneSongs: (tagid, pagesize = 5) =>
     request('/ai/free/scene/song', {
       method: 'POST',
       params: { tagid, pagesize },
