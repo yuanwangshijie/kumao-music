@@ -467,7 +467,7 @@ export const api = {
   aiFreeRecommend: (page = 1, pagesize = 5) =>
     request('/ai/free/recommend', { method: 'POST', body: { page, pagesize, source: 2 } }).then(
       (j) => ({
-        songs: (j.data?.list || []).map(toSong).filter((s) => s.hash),
+        songs: (j.data?.list || []).map(toSong).filter((s) => s.hash).slice(0, pagesize),
       })
     ),
 
@@ -477,7 +477,7 @@ export const api = {
       params: { tagid, pagesize },
       body: { pagesize },
     }).then((j) => ({
-      songs: (j.data?.list || []).map(toSong).filter((s) => s.hash),
+      songs: (j.data?.list || []).map(toSong).filter((s) => s.hash).slice(0, pagesize),
       isEnd: j.data?.is_end === 1,
     })),
 
@@ -493,7 +493,7 @@ export const api = {
       if (options.isOverplay) body.is_overplay = 1
     }
     return request('/ai/free/radio/song', { method: 'POST', body }).then((j) => ({
-      songs: (j.data?.song_list || []).map(toSong).filter((s) => s.hash),
+      songs: (j.data?.song_list || []).map(toSong).filter((s) => s.hash).slice(0, 5),
       curMark: j.data?.cur_mark || '',
     }))
   },
